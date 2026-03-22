@@ -1,0 +1,16 @@
+{
+  "name": "时令通讯",
+  "short_name": "时令通讯",
+  "description": "时令通讯进货管理系统",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4F46E5",
+  "icons": [
+    {
+      "src": "/static/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
