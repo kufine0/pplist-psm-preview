@@ -1,0 +1,300 @@
+{% extends 'base.html' %}
+
+{% block title %}库存缓存管理 - 银豹库存管理{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Micro Cards for API Quota (Nested Style) */
+    .stat-card-micro {
+        border: 1px solid #f3f4f6;
+        border-radius: 10px;
+        background: #fff;
+        padding: 0.6rem 0.4rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+        transition: all 0.2s;
+    }
+    .stat-card-micro .name { color: #9CA3AF; font-size: 0.65rem; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat-card-micro .value { font-size: 1rem; font-weight: 700; color: #4B5563; }
+    .stat-card-micro.warning { border-color: #fbbf24; background: #fffbeb; }
+    .stat-card-micro.warning .value { color: #b45309; }
+    .stat-card-micro.danger { border-color: #f87171; background: #fef2f2; }
+    .stat-card-micro.danger .value { color: #b91c1c; }
+
+    .refresh-card-btn {
+        background: #f9fafb;
+        color: #9CA3AF;
+        border: 1px dashed #e5e7eb;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        min-height: 52px;
+    }
+    .refresh-card-btn:hover { background: #f3f4f6; color: #4F46E5; border-color: #4F46E5; }
+
+    /* Vertical Cache Cards */
+    .cache-card {
+        background: #fff;
+        border-radius: 16px;
+        border: none;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        margin-bottom: 12px;
+        padding: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .cache-info { flex: 1; min-width: 0; }
+    .cache-title { font-weight: 700; color: #111827; display: flex; align-items: center; margin-bottom: 4px; }
+    .cache-tags { display: flex; gap: 6px; margin-bottom: 8px; }
+    .cache-meta { font-size: 0.75rem; color: #6B7280; display: flex; flex-direction: column; gap: 2px; }
+    
+    .refresh-action-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        background: #fff;
+        color: #4F46E5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        margin-left: 12px;
+    }
+    .refresh-action-btn:active { transform: rotate(90deg) scale(0.9); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1 fw-bold">数据管理</h3>
+        <p class="text-muted small mb-0">维护 API 配额及各门店库存快照</p>
+    </div>
+    <button type="button" class="btn btn-primary rounded-pill px-4 shadow-sm btn-sm" id="btn-refresh-all" onclick="startFullSync()">
+        <i class="bi bi-clouds-fill me-1"></i>全量同步
+    </button>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show border-0 shadow-sm rounded-4 mb-4" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<!-- 第一层：API 配额看板 (集约式大卡片) -->
+<div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+    <div class="card-header bg-white py-3 border-0">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-lightning-charge me-2 text-warning"></i>API 每日配额余额</h6>
+    </div>
+    <div class="card-body pt-0">
+        <div class="row row-cols-3 row-cols-md-6 g-2">
+            {% for q in api_quota_list %}
+            <div class="col">
+                <div class="stat-card-micro {{ q.status_class }}" title="AppID: {{ q.appId }} (总量: {{ q.limitTimes }})">
+                    <div class="name">{{ q.name }}</div>
+                    <div class="value">{{ q.remaining }}</div>
+                </div>
+            </div>
+            {% endfor %}
+            <div class="col">
+                <form method="POST" style="height: 100%;">
+                    {% csrf_token %}
+                    <button type="submit" name="refresh_api_quota" class="refresh-card-btn">
+                        <i class="bi bi-arrow-clockwise"></i>
+                        <span>刷新</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- 同步进度监视器 -->
+<div id="sync-progress-container" class="card border-0 shadow-sm rounded-4 mb-4 d-none" style="background: #f8fafc;">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0 fw-bold text-primary"><i class="bi bi-activity me-2"></i>全量同步进度</h6>
+            <span id="sync-progress-percent" class="badge bg-primary rounded-pill">0%</span>
+        </div>
+        <div class="progress mb-3" style="height: 10px; border-radius: 5px;">
+            <div id="sync-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%"></div>
+        </div>
+        <div id="sync-status-text" class="small text-muted mb-2">准备中...</div>
+        <div id="sync-log" class="mt-2 p-3 bg-dark text-light border-0 rounded-3 small font-monospace" style="max-height: 180px; overflow-y: auto; line-height: 1.5; opacity: 0.95;">
+        </div>
+    </div>
+</div>
+
+<!-- 第二层：门店缓存明细 (垂直卡片流) -->
+<div class="mb-5">
+    <h6 class="fw-bold mb-3 px-1"><i class="bi bi-database-check me-2 text-primary"></i>门店库存缓存状态</h6>
+    
+    {% for cs in cache_status %}
+    <div class="cache-card">
+        <div class="cache-info">
+            <div class="cache-title">
+                <i class="bi bi-shop me-2 text-primary"></i>
+                {{ cs.store_name }}
+                <span class="ms-2 text-muted fw-normal" style="font-size: 0.65rem;">ID: {{ cs.store_id }}</span>
+            </div>
+            <div class="cache-tags">
+                {% if cs.has_cache %}
+                    <span class="badge bg-success-subtle text-success rounded-pill px-2" style="font-size: 10px;">已缓存</span>
+                {% else %}
+                    <span class="badge bg-warning-subtle text-warning rounded-pill px-2" style="font-size: 10px;">未缓存</span>
+                {% endif %}
+                
+                <span class="badge bg-light text-secondary border rounded-pill px-2" style="font-size: 10px;">
+                    {{ cs.record_count|default:"0" }} 条记录
+                </span>
+            </div>
+            <div class="cache-meta">
+                <span><i class="bi bi-clock-history me-1"></i>最后同步: {{ cs.refresh_time|default:"从未同步" }}</span>
+            </div>
+        </div>
+        
+        <div class="d-flex align-items-center gap-1">
+            <form method="post" class="m-0 d-flex align-items-center">
+                {% csrf_token %}
+                <input type="hidden" name="store_id" value="{{ cs.store_id }}">
+                <input type="hidden" name="action" id="action_{{ cs.store_id }}" value="">
+                
+                <button type="submit" class="btn btn-sm btn-outline-info border-0 px-2" title="刷新分类缓存 (7天)"
+                        onclick="document.getElementById('action_{{ cs.store_id }}').value='refresh_categories'; return confirm('确定刷新 {{ cs.store_name }} 的分类缓存吗？')">
+                    <i class="bi bi-tag"></i>
+                </button>
+                <button type="submit" class="btn btn-sm btn-outline-warning border-0 px-2" title="清理销售流水缓存 (18天)"
+                        onclick="document.getElementById('action_{{ cs.store_id }}').value='clear_sales'; return confirm('确定清理 {{ cs.store_name }} 的历史销售流水缓存吗？')">
+                    <i class="bi bi-calendar-x"></i>
+                </button>
+                <button type="submit" class="refresh-action-btn" title="全量同步库存快照"
+                        onclick="document.getElementById('action_{{ cs.store_id }}').value='refresh_inventory'; return confirm('确定对 {{ cs.store_name }} 进行全量库存快照刷新吗？')">
+                    <i class="bi bi-arrow-repeat fs-5"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+    {% empty %}
+    <div class="text-center py-5 text-muted bg-white rounded-4 shadow-sm">
+        <i class="bi bi-inbox fs-1 d-block mb-2 opacity-25"></i>
+        暂无门店数据
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 调试工具 -->
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body d-flex justify-content-between align-items-center py-2">
+        <span class="small text-muted"><i class="bi bi-terminal me-2"></i>调试与日志</span>
+        <div class="d-flex gap-2">
+            <form method="post" action="{% url 'dashboard' %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="test_notification" value="1">
+                <button type="submit" class="btn btn-link btn-sm text-decoration-none text-secondary">
+                    <i class="bi bi-bell"></i> 测试通知
+                </button>
+            </form>
+            <a href="{% url 'log_viewer' %}" class="btn btn-link btn-sm text-decoration-none text-secondary">
+                <i class="bi bi-file-earmark-text"></i> 日志
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+    // 注入门店列表数据
+    let storesToSync = [
+        {% for cs in cache_status %}
+        { id: "{{ cs.store_id }}", name: "{{ cs.store_name }}" },
+        {% endfor %}
+    ];
+
+    async function startFullSync() {
+        if (!confirm('确定要开始全量同步吗？系统将按照顺序逐店请求银豹 API 并更新本地快照。\n\n建议在网络状况良好时执行。')) return;
+
+        const btn = document.getElementById('btn-refresh-all');
+        const container = document.getElementById('sync-progress-container');
+        const progressBar = document.getElementById('sync-progress-bar');
+        const progressPercent = document.getElementById('sync-progress-percent');
+        const statusText = document.getElementById('sync-status-text');
+        const log = document.getElementById('sync-log');
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>同步中';
+        container.classList.remove('d-none');
+        container.scrollIntoView({ behavior: 'smooth' });
+        log.innerHTML = `<div class="text-info">[${new Date().toLocaleTimeString()}] 任务初始化：检测到 ${storesToSync.length} 家活跃门店</div>`;
+        
+        let successCount = 0;
+        let failCount = 0;
+        const total = storesToSync.length;
+
+        for (let i = 0; i < total; i++) {
+            const store = storesToSync[i];
+            
+            statusText.innerHTML = `正在处理第 ${i + 1}/${total} 家：<strong>${store.name}</strong>`;
+            addLog(`[${new Date().toLocaleTimeString()}] 正在同步 [${store.name}] ...`);
+
+            try {
+                // 调用后端 AJAX 接口
+                const response = await fetch(`/cache/ajax/refresh-single/?store_id=${store.id}`);
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    successCount++;
+                    addLog(`<span class="text-success">✓ [${store.name}] 刷新成功 (记录: ${data.record_count})</span>`);
+                } else {
+                    failCount++;
+                    addLog(`<span class="text-danger">✗ [${store.name}] 失败: ${data.message}</span>`);
+                }
+            } catch (err) {
+                failCount++;
+                addLog(`<span class="text-danger">✗ [${store.name}] 异常: 接口响应超时</span>`);
+            }
+            
+            // 更新进度条
+            const percent = Math.round(((i + 1) / total) * 100);
+            progressBar.style.width = `${percent}%`;
+            progressPercent.innerText = `${percent}%`;
+        }
+
+        progressBar.classList.remove('progress-bar-animated');
+        btn.innerHTML = '<i class="bi bi-check-all me-1"></i>同步结束';
+        statusText.innerHTML = `<span class="text-dark fw-bold">全量同步任务已结束。</span> 成功: ${successCount}，失败: ${failCount}`;
+        addLog(`<b class="text-white">[${new Date().toLocaleTimeString()}] 任务总表已更新。</b>`);
+        
+        setTimeout(() => {
+            if (confirm('全量刷新已顺利完成。\n\n成功：' + successCount + ' 家\n失败：' + failCount + ' 家\n\n是否立即刷新页面以查看最新时间戳和记录数？')) {
+                location.reload();
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-clouds-fill me-1"></i>全量同步';
+            }
+        }, 500);
+    }
+
+    function addLog(msg) {
+        const log = document.getElementById('sync-log');
+        const div = document.createElement('div');
+        div.innerHTML = msg;
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+    }
+</script>
+{% endblock %}

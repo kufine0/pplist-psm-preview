@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+
+{% block title %}库存分布查询 - 银豹库存管理{% endblock %}
+
+{% block extra_css %}
+<style>
+    .search-box {
+        background: #fff;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-bottom: 24px;
+    }
+    .product-card {
+        background: #fff;
+        border-radius: 16px;
+        overflow: hidden;
+        margin-bottom: 20px;
+        border: 1px solid #e5e7eb;
+    }
+    .product-header {
+        background: #f9fafb;
+        padding: 16px 20px;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .store-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 12px;
+        padding: 20px;
+    }
+    .store-item {
+        background: #fff;
+        border: 1px solid #f3f4f6;
+        border-radius: 12px;
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: all 0.2s;
+    }
+    .store-item:hover {
+        border-color: var(--primary);
+        background: #f0f7ff;
+    }
+    .stock-val {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--dark);
+    }
+    .stock-val.zero { color: #9ca3af; }
+    .stock-val.low { color: var(--warning); }
+    
+    @media (max-width: 768px) {
+        .store-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .btn-sync-live {
+        padding: 4px 12px;
+        font-size: 0.8rem;
+        border-radius: 20px;
+    }
+    .loading-spinner {
+        display: none;
+        width: 1rem;
+        height: 1rem;
+        border-width: 0.15em;
+        margin-right: 6px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h3 class="fw-bold mb-1">库存分布</h3>
+    <p class="text-muted small">跨店实时查询商品结存情况</p>
+</div>
+
+<div class="search-box">
+    <form method="GET" action="">
+        <div class="input-group input-group-lg">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" name="keyword" class="form-control border-start-0 ps-0" 
+                   placeholder="输入商品名称或扫描条码..." value="{{ keyword }}" autofocus>
+            <button class="btn btn-primary px-4" type="submit">查询</button>
+        </div>
+        <div class="form-text mt-2">
+            已连接 {{ stores_count }} 家门店，支持部分匹配
+        </div>
+    </form>
+</div>
+
+{% if keyword %}
+    {% if results %}
+        {% for product in results %}
+        <div class="product-card shadow-sm" id="product-{{ product.barcode }}">
+            <div class="product-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-1 fw-bold text-primary">{{ product.name }}</h5>
+                    <div class="text-muted small">
+                        <i class="bi bi-barcode me-1"></i>{{ product.barcode }}
+                    </div>
+                </div>
+                <div class="text-end">
+                    <button class="btn btn-outline-primary btn-sync-live d-flex align-items-center" 
+                            onclick="syncLiveStock('{{ product.barcode }}', this)">
+                        <div class="spinner-border spinner-border-sm loading-spinner"></div>
+                        <i class="bi bi-arrow-repeat me-1 sync-icon"></i>
+                        <span>同步实时</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="store-grid">
+                {% for sd in product.store_data %}
+                <div class="store-item" data-store-name="{{ sd.store_name }}">
+                    <div class="min-width-0">
+                        <div class="fw-bold text-truncate">{{ sd.store_name }}</div>
+                        <div class="text-muted mt-1" style="font-size: 10px;">
+                            <span class="me-2">售: ¥{{ sd.sell_price }}</span>
+                            {% if can_view_buy_price %}
+                            <span class="me-2 text-danger">进: ¥{{ sd.buy_price }}</span>
+                            {% endif %}
+                            <span class="refresh-time">同: {{ sd.refresh_time|default:"未知" }}</span>
+                        </div>
+                    </div>
+                    <div class="text-end ms-3">
+                        <div class="stock-val {% if sd.stock <= 0 %}zero{% elif sd.stock < 5 %}low{% endif %}">
+                            {{ sd.stock|floatformat:0 }}
+                        </div>
+                        <div class="text-muted" style="font-size: 9px;">库存</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="text-center py-5 bg-white rounded-4 shadow-sm">
+            <i class="bi bi-search fs-1 d-block mb-3 opacity-25"></i>
+            <h5 class="text-muted">未找到相关商品</h5>
+            <p class="text-muted small">请检查关键词或确保该商品已同步至本地缓存</p>
+        </div>
+    {% endif %}
+{% else %}
+    <div class="text-center py-5 opacity-50">
+        <i class="bi bi-upc-scan d-block" style="font-size: 80px;"></i>
+        <p class="mt-3">输入条码或名称开始检索</p>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+function syncLiveStock(barcode, btn) {
+    const $btn = $(btn);
+    const $spinner = $btn.find('.loading-spinner');
+    const $icon = $btn.find('.sync-icon');
+    
+    // 禁用按钮，显示 loading
+    $btn.prop('disabled', true);
+    $spinner.css('display', 'inline-block');
+    $icon.hide();
+    
+    $.ajax({
+        url: "{% url 'ajax_live_distribution' %}",
+        data: { barcode: barcode },
+        success: function(response) {
+            if (response.status === 'success') {
+                alert('该商品全店实时库存同步完成！');
+                location.reload(); 
+            }
+        },
+        error: function(xhr) {
+            alert('同步失败: ' + (xhr.responseJSON ? xhr.responseJSON.error : '未知错误'));
+        },
+        complete: function() {
+            $btn.prop('disabled', false);
+            $spinner.hide();
+            $icon.show();
+        }
+    });
+}
+</script>
+{% endblock %}

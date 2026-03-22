@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+
+{% block title %}仪表盘 - 银豹库存管理{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card-mini {
+        border: none;
+        border-radius: 16px; /* 统一为 16px */
+        background: #fff;
+        padding: 1.25rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+        position: relative;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card-mini:active { transform: scale(0.98); }
+    
+    .stat-label { color: #6B7280; font-size: 0.8rem; margin-bottom: 6px; }
+    /* 保持 stat-value 容器高度稳定 */
+    .stat-value { 
+        font-size: 1.5rem; 
+        font-weight: 700; 
+        color: #111827; 
+        line-height: 1.2; 
+        min-height: 1.8rem; 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+    }
+    
+    .action-btn-card {
+        border: none;
+        border-radius: 16px;
+        padding: 1.5rem;
+        text-align: center;
+        color: white;
+        text-decoration: none !important;
+        transition: transform 0.2s;
+        display: block;
+        height: 100%;
+    }
+    .action-btn-card:active { transform: scale(0.98); }
+    .action-btn-card i { font-size: 2rem; margin-bottom: 8px; display: block; }
+    .action-btn-card .label { font-weight: 600; font-size: 1.1rem; }
+    
+    /* 屏蔽状态下的小星号样式：放在 span 中以保持父级高度 */
+    .mask-text { font-size: 0.9rem; letter-spacing: 1px; color: #9CA3AF; font-family: monospace; font-weight: normal; }
+    
+    .refresh-overlay {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 10;
+    }
+    
+    /* 对齐调整：确保 vr 垂直对齐 */
+    .vr { height: 2rem; align-self: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 消息提示 -->
+{% if messages %}
+    <div class="row g-2 mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm mb-2" role="alert" style="border-radius: 12px;">
+                <i class="bi bi-info-circle-fill me-2"></i>{{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+<!-- 顶层统计 -->
+<div class="row g-2 mb-4">
+    <!-- 1. 店铺与店员 -->
+    <div class="col-6 col-md-3">
+        <div class="stat-card-mini">
+            <div class="d-flex justify-content-around align-items-center h-100">
+                <div class="text-center">
+                    <div class="stat-label">店铺</div>
+                    <div class="stat-value">{{ stores|length }}</div>
+                </div>
+                <div class="vr mx-2 opacity-10"></div>
+                <div class="text-center">
+                    <div class="stat-label">店员</div>
+                    <div class="stat-value">{{ clerk_count }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 今日营业汇总 (统一为 a 标签并修正对齐) -->
+    <div class="col-6 col-md-3">
+        <a href="javascript:void(0)" class="stat-card-mini text-decoration-none" onclick="toggleSales()">
+            <div class="refresh-overlay">
+                <form method="post" onsubmit="var b=this.querySelector('button');b.innerHTML='<span class=\'spinner-border spinner-border-sm\'></span>';b.disabled=true;">
+                    {% csrf_token %}
+                    <input type="hidden" name="refresh_sales" value="1">
+                    <button type="submit" class="btn btn-link p-0 text-muted opacity-50" title="刷新数据" onclick="event.stopPropagation()">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </form>
+            </div>
+
+            <div class="d-flex justify-content-around align-items-center h-100">
+                <div class="text-center">
+                    <div class="stat-label">今日营业</div>
+                    <div class="stat-value">
+                        {% if sales_summary %}
+                            <span id="salesVal" class="text-primary d-none">¥{{ sales_summary.total_amount|floatformat:0 }}</span>
+                            <span id="salesMask" class="mask-text">****</span>
+                        {% else %}
+                            <span class="text-muted small">未刷新</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="vr mx-2 opacity-10"></div>
+                <div class="text-center">
+                    <div class="stat-label">订单</div>
+                    <div class="stat-value">
+                        {% if sales_summary %}
+                            <span id="orderVal" class="d-none">{{ sales_summary.total_count }}</span>
+                            <span id="orderMask" class="mask-text">**</span>
+                        {% else %}
+                            <span class="text-muted small">--</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- 3. 今日进货与待审核 (蓝色) -->
+    <div class="col-6 col-md-3">
+        <a href="{% url 'admin_correction_list' %}?tab=purchase" class="stat-card-mini text-decoration-none">
+            <div class="d-flex justify-content-around align-items-center h-100">
+                <div class="text-center">
+                    <div class="stat-label">今日进货</div>
+                    <div class="stat-value">{{ order_today }}</div>
+                </div>
+                <div class="vr mx-2 opacity-10"></div>
+                <div class="text-center">
+                    <div class="stat-label">待审核</div>
+                    <div class="stat-value text-primary">{{ pending_purchase_count }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- 4. 今日校正与待审核 (橙色) -->
+    <div class="col-6 col-md-3">
+        <a href="{% url 'admin_correction_list' %}" class="stat-card-mini text-decoration-none">
+            <div class="d-flex justify-content-around align-items-center h-100">
+                <div class="text-center">
+                    <div class="stat-label">今日校正</div>
+                    <div class="stat-value">{{ correction_today }}</div>
+                </div>
+                <div class="vr mx-2 opacity-10"></div>
+                <div class="text-center">
+                    <div class="stat-label">待审核</div>
+                    <div class="stat-value text-warning">{{ pending_count }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- 未收货调货单 -->
+<div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+    <div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2 text-warning"></i>未收货调货单</h6>
+                {% if transfer_updated_at %}
+                <div class="text-muted" style="font-size: 0.6rem; margin-left: 28px;">{{ transfer_updated_at }} 查询</div>
+                {% endif %}
+            </div>
+            <div class="d-flex gap-2">
+                <form method="post" class="d-inline" onsubmit="var b=this.querySelector('button');var h=document.createElement('input');h.type='hidden';h.name='check_transfers';h.value='1';this.appendChild(h);b.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span>查询中...';b.disabled=true;">
+                    {% csrf_token %}
+                    <button type="submit" name="check_transfers" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                        <i class="bi bi-search me-1"></i>查询
+                    </button>
+                </form>
+                <form method="post" class="d-inline" onsubmit="if(!confirm('确定要推送未收货提醒通知吗？'))return false;var b=this.querySelector('button');var h=document.createElement('input');h.type='hidden';h.name='notify_transfers';h.value='1';this.appendChild(h);b.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span>推送中...';b.disabled=true;">
+                    {% csrf_token %}
+                    <button type="submit" name="notify_transfers" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+                        <i class="bi bi-bell me-1"></i>推送
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% if transfer_results is not None %}
+            {% if transfer_results %}
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                {% for r in transfer_results %}
+                <div class="stat-card-mini" style="flex: 0 0 auto; min-width: 100px; padding: 0.75rem 1rem; border-left: 3px solid #f59e0b;">
+                    <div class="stat-label">{{ r.store_name }}</div>
+                    <div class="stat-value text-warning">{{ r.count }} <span style="font-size: 0.75rem; font-weight: 400; color: #6B7280;">单</span></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-2 text-success small">
+                <i class="bi bi-check-circle me-1"></i>近3天所有门店调货单均已确认收货
+            </div>
+            {% endif %}
+        {% else %}
+        <div class="text-center py-2 text-muted small">
+            点击「查询」查看近3天未确认收货的调货单
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 核心入口 -->
+<div class="row g-3">
+    <div class="col-6">
+        <a href="/admin/" class="action-btn-card" style="background: linear-gradient(135deg, #1F2937 0%, #374151 100%);">
+            <i class="bi bi-shield-lock-fill"></i>
+            <div class="label">管理后台</div>
+        </a>
+    </div>
+    <div class="col-6">
+        <a href="{% url 'clerk_dashboard' %}" class="action-btn-card" style="background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);">
+            <i class="bi bi-shop-window"></i>
+            <div class="label">进货前台</div>
+        </a>
+    </div>
+</div>
+
+<!-- 底部留白给移动端 -->
+<div class="py-4"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleSales() {
+    const sVal = document.getElementById('salesVal');
+    const sMask = document.getElementById('salesMask');
+    const oVal = document.getElementById('orderVal');
+    const oMask = document.getElementById('orderMask');
+    
+    if (!sVal) return;
+    
+    if (sVal.classList.contains('d-none')) {
+        sVal.classList.remove('d-none');
+        sMask.classList.add('d-none');
+        oVal.classList.remove('d-none');
+        oMask.classList.add('d-none');
+    } else {
+        sVal.classList.add('d-none');
+        sMask.classList.remove('d-none');
+        oVal.classList.add('d-none');
+        oMask.classList.remove('d-none');
+    }
+}
+</script>
+{% endblock %}

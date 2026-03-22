@@ -1,0 +1,655 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}库存预警分析 - 银豹库存管理{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 增强卡片样式 */
+    .analysis-card {
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+        background: #fff;
+    }
+    .section-title {
+        border-left: 5px solid var(--primary);
+        padding-left: 12px;
+        margin-bottom: 1.5rem;
+        font-weight: 700;
+        color: #1e293b;
+        font-size: 1.1rem;
+    }
+    /* 门店标签优化 */
+    .store-label {
+        font-size: 0.9rem;
+        border-width: 1.5px;
+        transition: all 0.2s;
+        background: #f8fafc;
+    }
+    .btn-check:checked + .store-label {
+        background-color: var(--primary);
+        border-color: var(--primary);
+        color: white;
+        box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+    }
+    /* 结果统计卡片装饰 */
+    .stat-card {
+        border: none;
+        border-radius: 16px;
+        overflow: hidden;
+        position: relative;
+    }
+    .stat-card i {
+        position: absolute;
+        right: -10px;
+        bottom: -10px;
+        font-size: 5rem;
+        opacity: 0.1;
+    }
+    /* 健康状态标签 */
+    .health-badge {
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+    .health-critical { background: #fee2e2; color: #dc2626; }
+    .health-warning { background: #fef3c7; color: #d97706; }
+    .health-safe { background: #d1fae5; color: #059669; }
+
+    .table-active-record {
+        background-color: rgba(79, 70, 229, 0.05) !important;
+        border-left: 4px solid var(--primary) !important;
+    }
+
+    /* 移动端表格转卡片 */
+    @media (max-width: 768px) {
+        .table-responsive thead { display: none; }
+        .table-responsive tr { 
+            display: block; 
+            margin-bottom: 1rem; 
+            border: 1px solid #f1f5f9; 
+            border-radius: 12px;
+            padding: 10px;
+        }
+        .table-responsive td { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border: none;
+            padding: 5px 10px;
+        }
+        .table-responsive td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            color: #64748b;
+            font-size: 0.8rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+    <h2 class="h3 mb-0 text-gray-800"><i class="bi bi-graph-up-arrow text-primary me-2"></i>库存预警分析</h2>
+    <a href="{% url 'inventory_cache' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-server me-1"></i> 缓存状态
+    </a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>{{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<form method="post" id="analysisForm">
+    {% csrf_token %}
+    
+    <!-- 分析模式选择 -->
+    <div class="card analysis-card mb-4 shadow-sm">
+        <div class="card-body p-4">
+            <h5 class="section-title">选择分析模式</h5>
+            <div class="btn-group w-100" role="group">
+                <input type="radio" class="btn-check" name="analysis_mode" id="mode_single" autocomplete="off" value="single" {% if analysis_mode != 'chain' %}checked{% endif %} onchange="switchAnalysisMode('single')">
+                <label class="btn btn-outline-primary py-3 fs-5" for="mode_single">
+                    <i class="bi bi-shop me-2"></i>单店独立分析
+                </label>
+
+                <input type="radio" class="btn-check" name="analysis_mode" id="mode_chain" autocomplete="off" value="chain" {% if analysis_mode == 'chain' %}checked{% endif %} onchange="switchAnalysisMode('chain')">
+                <label class="btn btn-outline-success py-3 fs-5" for="mode_chain">
+                    <i class="bi bi-diagram-3 me-2"></i>连锁全局分析
+                </label>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 筛选条件区域 -->
+    <div class="row g-4 mb-4">
+        <!-- 左侧：门店与分类 -->
+        <div class="col-lg-8">
+            <div class="card analysis-card h-100 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="section-title mb-0">门店选择</h5>
+                        <div>
+                            <button type="button" class="btn btn-sm btn-light border" onclick="checkAllStores(true)">全选</button>
+                            <button type="button" class="btn btn-sm btn-light border ms-1" onclick="checkAllStores(false)">反选</button>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        {% for store in stores %}
+                        <div>
+                            <input type="checkbox" class="btn-check store-checkbox" name="stores" id="store_{{ store.id }}" value="{{ store.id }}" autocomplete="off" {% if selected_stores and store.id in selected_stores %}checked{% endif %}>
+                            <label class="btn btn-outline-secondary store-label rounded-pill px-3 py-2 d-flex align-items-center" for="store_{{ store.id }}">
+                                {{ store.name }}
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    {% if categories %}
+                    <div class="mt-4 pt-3 border-top">
+                        <div class="d-flex justify-content-between align-items-center user-select-none" data-bs-toggle="collapse" data-bs-target="#collapseCategories" aria-expanded="{% if exclude_categories %}true{% else %}false{% endif %}" aria-controls="collapseCategories" style="cursor: pointer;">
+                            <h5 class="section-title mb-0 border-0 ps-0 text-dark">
+                                <i class="bi bi-funnel me-2 text-danger"></i>排除商品分类 
+                                <span class="text-muted fw-normal fs-6 ms-2 d-none d-sm-inline">(点击展开，勾选后不显示在预警中)</span>
+                                {% if exclude_categories %}
+                                <span class="badge bg-danger ms-2 rounded-pill fw-normal">{{ exclude_categories|length }} 项已排除</span>
+                                {% endif %}
+                            </h5>
+                            <i class="bi bi-chevron-down text-muted fs-5"></i>
+                        </div>
+                        <div class="collapse {% if exclude_categories %}show{% endif %} mt-3" id="collapseCategories">
+                            <div class="d-flex flex-wrap gap-2 p-3 bg-light rounded border">
+                                {% for cat in categories %}
+                                <div>
+                                    <input type="checkbox" class="btn-check" name="exclude_categories" id="cat_{{ cat.uid }}" value="{{ cat.uid }}" autocomplete="off" {% if exclude_categories and cat.uid in exclude_categories %}checked{% endif %}>
+                                    <label class="btn btn-outline-danger btn-sm rounded-pill" for="cat_{{ cat.uid }}">
+                                        <i class="bi bi-tag me-1"></i>{{ cat.name }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：时间与通知设置 -->
+        <div class="col-lg-4">
+            <div class="card analysis-card h-100 shadow-sm">
+                <div class="card-body p-4 d-flex flex-column">
+                    <!-- 单店预警选项 -->
+                    <div id="singleModeOptions" {% if analysis_mode == 'chain' %}class="d-none"{% endif %}>
+                        <h5 class="section-title">销售参考范围</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            <input type="radio" class="btn-check" name="time_range" id="time_today" value="today" {% if time_range == 'today' or not time_range %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill" for="time_today">今日</label>
+
+                            <input type="radio" class="btn-check" name="time_range" id="time_yesterday" value="yesterday" {% if time_range == 'yesterday' %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill" for="time_yesterday">昨日</label>
+
+                            <input type="radio" class="btn-check" name="time_range" id="time_3days" value="3days" {% if time_range == '3days' %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill" for="time_3days">近3日</label>
+
+                            <input type="radio" class="btn-check" name="time_range" id="time_7days" value="7days" {% if time_range == '7days' %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill" for="time_7days">近7日</label>
+
+                            <input type="radio" class="btn-check" name="time_range" id="time_15days" value="15days" {% if time_range == '15days' %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill" for="time_15days">近15日</label>
+                        </div>
+                        
+                                                <h5 class="section-title">备货天数</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            <input type="radio" class="btn-check" name="single_restock_days" id="single_3" value="3" {% if single_restock_days == 3 %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill px-4" for="single_3">3天</label>
+
+                            <input type="radio" class="btn-check" name="single_restock_days" id="single_7" value="7" {% if single_restock_days == 7 or not single_restock_days %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill px-4" for="single_7">7天</label>
+
+                            <input type="radio" class="btn-check" name="single_restock_days" id="single_15" value="15" {% if single_restock_days == 15 %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm rounded-pill px-4" for="single_15">15天</label>
+                        </div>
+                        
+                        <h5 class="section-title">通知设置</h5>
+                        <div class="form-check form-switch fs-5 text-primary">
+                            <input class="form-check-input" type="checkbox" role="switch" name="send_notify" id="send_notify" {% if send_notify %}checked{% endif %}>
+                            <label class="form-check-label" for="send_notify">分析后发送通知</label>
+                        </div>
+                    </div>
+                    
+                    <!-- 连锁分析选项 -->
+                    <div id="chainModeOptions" {% if analysis_mode != 'chain' %}class="d-none"{% endif %}>
+                        <h5 class="section-title">参考销量周期</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <input type="radio" class="btn-check" name="chain_days" id="chain_7" value="7" {% if chain_days == 7 or not chain_days %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="chain_7">近7日销量</label>
+
+                            <input type="radio" class="btn-check" name="chain_days" id="chain_14" value="14" {% if chain_days == 14 %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="chain_14">近14日销量</label>
+                        </div>
+
+                        <h5 class="section-title">备货天数</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <input type="radio" class="btn-check" name="forecast_days" id="forecast_30" value="30" {% if forecast_days == 30 or not forecast_days %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="forecast_30">30天</label>
+
+                            <input type="radio" class="btn-check" name="forecast_days" id="forecast_60" value="60" {% if forecast_days == 60 %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="forecast_60">60天</label>
+
+                            <input type="radio" class="btn-check" name="forecast_days" id="forecast_90" value="90" {% if forecast_days == 90 %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="forecast_90">90天</label>
+                        </div>
+
+                        <h5 class="section-title">货流天数</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <input type="radio" class="btn-check" name="lead_days" id="lead_3" value="3" {% if lead_days == 3 %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="lead_3">3天</label>
+
+                            <input type="radio" class="btn-check" name="lead_days" id="lead_5" value="5" {% if lead_days == 5 or not lead_days %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="lead_5">5天</label>
+
+                            <input type="radio" class="btn-check" name="lead_days" id="lead_7" value="7" {% if lead_days == 7 %}checked{% endif %}>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-4" for="lead_7">7天</label>
+                        </div>
+                        <p class="text-muted small mb-4"><i class="bi bi-info-circle me-1"></i>补货量 = 日均销量 ×（备货天数 + 货流天数）- 当前总库存。货流天数为从下单到收货的时间。</p>
+
+                        
+                                                
+                        
+                        <h5 class="section-title">通知设置</h5>
+                        <div class="form-check form-switch fs-5 text-success">
+                            <input class="form-check-input" type="checkbox" role="switch" name="send_notify" id="chain_send_notify" {% if send_notify and analysis_mode == 'chain' %}checked{% endif %}>
+                            <label class="form-check-label" for="chain_send_notify">分析后发送汇总通知</label>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-auto pt-4 border-top">
+                        <button type="button" class="btn btn-primary btn-lg w-100 shadow-sm" id="analyzeBtn" onclick="showLoading()">
+                            <i class="bi bi-magic me-2"></i>开始执行分析
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div id="analysisResultsAnchor"></div>
+<hr class="my-5 opacity-25">
+
+<!-- ================= 连锁分析结果 ================= -->
+{% if chain_result %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0 text-success"><i class="bi bi-link-45deg me-2"></i>连锁预警分析报告</h3>
+    <form method="post" action="{% url 'send_chain_notification' %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-success shadow-sm" onclick="return confirm('确定要发送连锁库存分析通知吗？')">
+            <i class="bi bi-bell-fill me-2"></i>推送通知
+        </button>
+    </form>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card bg-primary text-white h-100 shadow-sm border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50 text-uppercase mb-1">参与门店</h6>
+                        <h2 class="mb-0 fw-bold">{{ chain_result.store_count }} <span class="fs-6 fw-normal">家</span></h2>
+                    </div>
+                    <div><i class="bi bi-shop fs-1 text-white-50"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card bg-info text-white h-100 shadow-sm border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50 text-uppercase mb-1">分析时间维度</h6>
+                        <h3 class="mb-0 fw-bold mt-1">{{ chain_result.time_label }}</h3>
+                    </div>
+                    <div><i class="bi bi-calendar3 fs-1 text-white-50"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card bg-secondary text-white h-100 shadow-sm border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50 text-uppercase mb-1">覆盖商品总数</h6>
+                        <h2 class="mb-0 fw-bold">{{ chain_result.total_products }} <span class="fs-6 fw-normal">种</span></h2>
+                    </div>
+                    <div><i class="bi bi-box-seam fs-1 text-white-50"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card {% if chain_result.restock_count > 0 %}bg-danger{% else %}bg-success{% endif %} text-white h-100 shadow-sm border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50 text-uppercase mb-1">需补货商品数</h6>
+                        <h2 class="mb-0 fw-bold">{{ chain_result.restock_count }} <span class="fs-6 fw-normal">种</span></h2>
+                    </div>
+                    <div><i class="bi bi-cart-x fs-1 text-white-50"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white border-bottom py-3 d-flex align-items-center">
+        <i class="bi bi-list-check text-primary fs-5 me-2"></i>
+        <h5 class="mb-0 fw-bold">补货建议清单 (共 {{ chain_result.restock_items|length }} 条)</h5>
+    </div>
+    <div class="card-body p-0">
+        {% if chain_result.restock_items %}
+        <div class="table-responsive table-container m-3">
+            <table class="table table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th class="ps-4">商品名称</th>
+                        <th class="text-center">{{ chain_result.days }}天总销量</th>
+                        <th class="text-center">日均销量</th>
+                        <th class="text-center">{{ chain_result.total_cover_days }}天总需求</th>
+                        <th class="text-center">全店总库存</th>
+                        <th class="text-end pe-4">建议补货量</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsTable">
+                    {% for item in chain_result.restock_items %}
+                    <tr>
+                        <td class="ps-4 fw-bold text-dark" data-label="商品名称">{{ item.name }}</td>
+                        <td class="text-center text-secondary" data-label="总销量">{{ item.total_sold|floatformat:0 }}</td>
+                        <td class="text-center text-secondary" data-label="日均销量">{{ item.daily_avg|floatformat:1 }}</td>
+                        <td class="text-center text-primary fw-bold" data-label="未来预测">{{ item.forecast|floatformat:0 }}</td>
+                        <td class="text-center text-secondary" data-label="现有总库存">{{ item.total_stock|floatformat:0 }}</td>
+                        <td class="text-end pe-4" data-label="建议补货">
+                            <span class="badge bg-danger rounded-pill px-3 py-2 fs-6 shadow-sm">+{{ item.restock|floatformat:0 }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if chain_result.restock_items|length >= 100 %}
+        <div class="alert alert-secondary m-3 text-center border-0"><i class="bi bi-three-dots"></i> 仅显示前 100 条急需补货商品，完整数据请查看导出报表。</div>
+        {% endif %}
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-check2-circle text-success"></i>
+            <h4 class="text-success mt-3">库存健康，无需调拨</h4>
+            <p class="text-muted">当前分析条件下，所有商品的库存量均在安全线以上。</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ================= 单店预警结果 ================= -->
+{% elif results %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0 text-primary"><i class="bi bi-shop-window me-2"></i>单店预警报告</h3>
+    <form method="post" action="{% url 'send_inventory_notification' %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary shadow-sm" onclick="return confirm('确定要向相关门店推送预警通知吗？')">
+            <i class="bi bi-bell-fill me-2"></i>推送门店预警
+        </button>
+    </form>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card bg-primary text-white h-100 shadow-sm border-0">
+            <div class="card-body text-center py-4">
+                <i class="bi bi-shop fs-1 text-white-50 mb-2 d-block"></i>
+                <h6 class="text-white-50 text-uppercase">成功分析门店数</h6>
+                <h1 class="mb-0 fw-bold">{{ results.stores|length }}</h1>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card {% if results.total_low_stock > 0 %}bg-warning{% else %}bg-success{% endif %} text-dark h-100 shadow-sm border-0">
+            <div class="card-body text-center py-4">
+                <i class="bi bi-exclamation-triangle fs-1 text-dark opacity-50 mb-2 d-block"></i>
+                <h6 class="text-dark opacity-75 text-uppercase">告警商品总数</h6>
+                <h1 class="mb-0 fw-bold">{{ results.total_low_stock }}</h1>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card bg-secondary text-white h-100 shadow-sm border-0">
+            <div class="card-body text-center py-4">
+                <i class="bi bi-hdd-network fs-1 text-white-50 mb-2 d-block"></i>
+                <h6 class="text-white-50 text-uppercase">API与缓存命中率</h6>
+                <h1 class="mb-0 fw-bold">{{ results.api_calls }} <span class="fs-5 fw-normal">次</span></h1>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 单店明细列表 -->
+<div class="row g-4">
+    {% for store_result in results.stores %}
+    <div class="col-12">
+        <div class="card shadow-sm border-0 {% if store_result.status == 'success' and store_result.low_stock_count > 0 %}border-start border-warning border-4{% else %}border-start border-success border-4{% endif %}">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold text-dark">
+                    <i class="bi bi-geo-alt-fill text-primary me-2"></i>{{ store_result.store_name }}
+                </h5>
+                <span class="badge rounded-pill px-3 py-2 fs-6 shadow-sm 
+                    {% if store_result.status == 'success' %}
+                        {% if store_result.low_stock_count > 0 %}bg-warning text-dark{% else %}bg-success{% endif %}
+                    {% else %}bg-secondary{% endif %}">
+                    {% if store_result.status == 'success' %}
+                        {% if store_result.low_stock_count > 0 %}
+                            <i class="bi bi-exclamation-circle me-1"></i> {{ store_result.low_stock_count }} 个商品告急
+                        {% else %}
+                            <i class="bi bi-check2-circle me-1"></i> 库存健康
+                        {% endif %}
+                    {% elif store_result.status == 'no_sales' %}
+                        无销售数据
+                    {% else %}
+                        {{ store_result.status }}
+                    {% endif %}
+                </span>
+            </div>
+            
+            {% if store_result.status == 'success' and store_result.items %}
+            <div class="card-body p-0">
+                <div class="table-responsive table-container m-3">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4" style="width: 5%;">#</th>
+                                <th style="width: 25%;">商品信息</th>
+                                <th class="text-center" style="width: 15%;">库存安全度</th>
+                                <th class="text-center" style="width: 15%;">日销/周期销</th>
+                                <th class="text-center" style="width: 15%;">当前结存</th>
+                                <th class="text-end pe-4" style="width: 15%;">需补量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in store_result.items|slice:":30" %}
+                            <tr>
+                                <td class="ps-4 text-secondary">{{ forloop.counter }}</td>
+                                <td data-label="商品信息">
+                                    <div class="fw-bold text-dark">{{ item.name }}</div>
+                                    <div class="text-muted small"><i class="bi bi-upc-scan me-1"></i>{{ item.barcode }}</div>
+                                </td>
+                                <td class="text-center" data-label="安全度">
+                                    <div class="d-flex align-items-center justify-content-center">
+                                        <div class="progress flex-grow-1" style="height: 8px; max-width: 150px;">
+                                            {% widthratio item.stock item.forecast 100 as stock_percent %}
+                                            <div class="progress-bar {% if item.stock <= 0 %}bg-danger{% elif stock_percent <= 30 %}bg-warning{% else %}bg-info{% endif %}" 
+                                                 role="progressbar" 
+                                                 style="width: {{ stock_percent|default:0 }}%;" 
+                                                 aria-valuenow="{{ item.stock }}" aria-valuemin="0" aria-valuemax="{{ item.forecast }}">
+                                            </div>
+                                        </div>
+                                        <span class="ms-2 small text-muted">{{ stock_percent }}%</span>
+                                    </div>
+                                </td>
+                                <td class="text-center text-secondary" data-label="日销/周期销">
+                                    <div class="fw-bold">{{ item.daily_avg }}</div>
+                                    <div class="small opacity-75">{{ item.sold_qty }}</div>
+                                </td>
+                                <td class="text-center" data-label="当前结存">
+                                    <span class="health-badge {% if item.stock <= 0 %}health-critical{% elif item.stock <= 2 %}health-warning{% else %}health-safe{% endif %}">
+                                        {{ item.stock|floatformat:0 }}
+                                    </span>
+                                </td>
+                                <td class="text-end pe-4" data-label="需补量">
+                                    {% if item.restock_qty > 0 %}
+                                    <span class="badge bg-danger rounded-pill px-3 py-2 fs-6">+{{ item.restock_qty }}</span>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if store_result.items|length > 30 %}
+                <div class="alert alert-light m-3 text-center border"><i class="bi bi-chevron-double-down"></i> 展开剩余 {{ store_result.items|length|add:"-30" }} 个告警商品</div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- ================= 最近 7 天分析记录 ================= -->
+<div class="card shadow-sm border-0 mt-5 rounded-4 overflow-hidden">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-history me-2 text-secondary"></i>最近 7 天分析记录</h5>
+        <span class="badge bg-light text-secondary rounded-pill px-3">自动保留最近 7 天</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light text-muted small">
+                    <tr>
+                        <th class="ps-4 py-3 border-0">分析时间</th>
+                        <th class="border-0">模式</th>
+                        <th class="border-0">分析摘要</th>
+                        <th class="text-end pe-4 border-0">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in recent_records %}
+                    <tr {% if viewing_record and viewing_record.id == record.id %}class="table-active-record"{% endif %}>
+                        <td class="ps-4">
+                            <div class="fw-bold">{{ record.created_at|date:"m-d H:i" }}</div>
+                        </td>
+                        <td>
+                            {% if record.mode == 'single' %}
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-2">单店</span>
+                            {% else %}
+                            <span class="badge bg-success-subtle text-success rounded-pill px-2">连锁</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-dark">{{ record.summary }}</td>
+                        <td class="text-end pe-4">
+                            <div class="btn-group">
+                                <a href="?record_id={{ record.id }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                    <i class="bi bi-search"></i> 复阅
+                                </a>
+                                <a href="{% if record.mode == 'single' %}{% url 'send_inventory_notification' %}{% else %}{% url 'send_chain_notification' %}{% endif %}?record_id={{ record.id }}" 
+                                   class="btn btn-sm btn-outline-secondary rounded-pill px-3 ms-2"
+                                   onclick="return confirm('确定要重新推送此历史记录的通知吗？')">
+                                    <i class="bi bi-bell"></i> 重发
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="py-5 text-center text-muted small">
+                            <i class="bi bi-inbox fs-1 d-block mb-2 opacity-25"></i>
+                            暂无分析记录
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 初始化 Tooltip
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+      return new bootstrap.Tooltip(tooltipTriggerEl)
+    })
+
+    function switchAnalysisMode(mode) {
+        const singleOpts = document.getElementById('singleModeOptions');
+        const chainOpts = document.getElementById('chainModeOptions');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        
+        if (mode === 'single') {
+            singleOpts.classList.remove('d-none');
+            chainOpts.classList.add('d-none');
+            analyzeBtn.classList.remove('btn-success');
+            analyzeBtn.classList.add('btn-primary');
+        } else {
+            singleOpts.classList.add('d-none');
+            chainOpts.classList.remove('d-none');
+            analyzeBtn.classList.remove('btn-primary');
+            analyzeBtn.classList.add('btn-success');
+        }
+    }
+
+    function checkAllStores(checked) {
+        document.querySelectorAll('.store-checkbox').forEach(cb => {
+            cb.checked = checked;
+        });
+    }
+
+    function showLoading() {
+        const btn = document.getElementById('analyzeBtn');
+        // 保存原有内容
+        if(!btn.dataset.originalContent) {
+            btn.dataset.originalContent = btn.innerHTML;
+        }
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>分析中，请稍候...';
+        btn.classList.add('disabled');
+        // 允许表单提交
+        setTimeout(() => {
+            document.getElementById('analysisForm').submit();
+        }, 100);
+    }
+    // 自动滚动到结果区域
+    {% if results or chain_result %}
+    document.addEventListener('DOMContentLoaded', function() {
+        const resultsAnchor = document.getElementById('analysisResultsAnchor');
+        if (resultsAnchor) {
+            resultsAnchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+    {% endif %}
+</script>
+{% endblock %}

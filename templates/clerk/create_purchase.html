@@ -1,0 +1,1057 @@
+{% load static %}
+{% load custom_filters %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+    <meta name="theme-color" content="#4F46E5">
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>创建进货单 - 时令通讯</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --secondary: #6B7280;
+            --success: #10B981;
+            --bg-light: #F9FAFB;
+        }
+        body {
+            background-color: var(--bg-light);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #111827;
+        }
+        /* Sidebar Styles (PC) */
+        .sidebar {
+            background: #1F2937;
+            min-height: 100vh;
+            color: white;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.05);
+            z-index: 100;
+        }
+        .nav-link {
+            color: #9CA3AF;
+            padding: 12px 20px;
+            border-radius: 10px;
+            margin: 4px 12px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+        }
+        .nav-link:hover {
+            color: white;
+            background: rgba(255,255,255,0.05);
+        }
+        .nav-link.active {
+            color: white;
+            background: var(--primary);
+            box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2);
+        }
+        
+        /* Card Styles */
+        .card {
+            border-radius: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-header {
+            background-color: transparent;
+            border-bottom: 1px solid #f3f4f6;
+            border-radius: 16px 16px 0 0 !important;
+            padding: 1rem 1.5rem;
+        }
+
+        /* 增强搜索框样式 */
+        .search-container {
+            position: relative;
+            z-index: 1050;
+        }
+        .search-box {
+            position: relative;
+        }
+        .search-box .form-control {
+            border: 2px solid transparent;
+            background-color: #f3f4f6;
+            border-radius: 12px;
+            padding: 14px 16px 14px 44px;
+            font-size: 16px; /* 防止iOS缩放 */
+            height: auto;
+            transition: all 0.2s ease;
+        }
+        .search-box .form-control:focus {
+            background-color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+            outline: none;
+        }
+        .search-box .bi-search {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6b7280;
+            font-size: 18px;
+            transition: color 0.2s;
+        }
+        .search-box .form-control:focus + .bi-search,
+        .search-box .form-control:focus ~ .bi-search {
+            color: var(--primary);
+        }
+
+        /* 悬浮搜索结果 */
+        #search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            margin-top: 8px;
+            max-height: 350px;
+            overflow-y: auto;
+            display: none;
+            border: 1px solid #e5e7eb;
+        }
+        #search-results.show {
+            display: block;
+        }
+        .search-result-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f3f4f6;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        .search-result-item:hover {
+            background-color: #f9fafb;
+        }
+        .search-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 1040;
+            display: none;
+            backdrop-filter: blur(2px);
+        }
+        .search-backdrop.show {
+            display: block;
+        }
+
+        /* 数量步进器 Stepper */
+        .stepper {
+            display: flex;
+            align-items: center;
+            background: #f3f4f6;
+            border-radius: 8px;
+            padding: 2px;
+            width: 110px; /* 固定宽度防止抖动 */
+        }
+        .stepper button {
+            border: none;
+            background: #fff;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #374151;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            transition: all 0.1s;
+        }
+        .stepper button:active {
+            background: #e5e7eb;
+            transform: scale(0.95);
+        }
+        .stepper input {
+            border: none;
+            background: transparent;
+            text-align: center;
+            width: 40px;
+            font-weight: 600;
+            font-size: 16px;
+            color: #111827;
+            padding: 0;
+        }
+        .stepper input:focus {
+            outline: none;
+        }
+        /* 隐藏原生数字输入框的上下箭头 */
+        .stepper input::-webkit-outer-spin-button,
+        .stepper input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .stepper input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* 空状态 */
+        .empty-cart-state {
+            padding: 3rem 1rem;
+            text-align: center;
+            color: #9ca3af;
+        }
+        .empty-cart-state i {
+            font-size: 3.5rem;
+            color: #e5e7eb;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        /* 提交按钮增强 */
+        .btn-submit {
+            border-radius: 12px;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: 600;
+            background-color: var(--primary);
+            border-color: var(--primary);
+            box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2);
+            transition: all 0.2s;
+        }
+        .btn-submit:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 8px rgba(79, 70, 229, 0.3);
+        }
+
+        /* 状态徽章 */
+        .badge-success-subtle {
+            background-color: #d1fae5;
+            color: #059669;
+        }
+        .badge-danger-subtle {
+            background-color: #fee2e2;
+            color: #dc2626;
+        }
+
+        /* 手机端顶部导航 */
+        .mobile-header {
+            display: none;
+            background: linear-gradient(135deg, var(--primary) 0%, #6366F1 100%);
+            color: white;
+            padding: 14px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .mobile-nav {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(0,0,0,0.05);
+            padding: 8px 0;
+            padding-bottom: env(safe-area-inset-bottom, 8px); /* 刘海屏适配 */
+            z-index: 1030;
+        }
+        .mobile-nav a {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #9CA3AF;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 500;
+            flex: 1;
+        }
+        .mobile-nav a.active {
+            color: var(--primary);
+        }
+        .mobile-nav i {
+            font-size: 22px;
+            margin-bottom: 2px;
+        }
+
+        /* 移动端底部操作栏 */
+        .mobile-action-bar {
+            display: none;
+            position: fixed;
+            bottom: calc(58px + env(safe-area-inset-bottom, 8px));
+            left: 12px;
+            right: 12px;
+            background: white;
+            border-radius: 16px;
+            padding: 12px 20px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+            z-index: 1020;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        /* 响应式布局：PC端 */
+        @media (min-width: 769px) {
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 240px;
+            }
+            main {
+                margin-left: 240px;
+            }
+            .item-row-wrapper {
+                border-bottom: 1px solid #f3f4f6;
+                padding: 12px 0;
+            }
+            .item-row-wrapper:last-child {
+                border-bottom: none;
+            }
+            .item-row-desktop {
+                display: flex;
+                align-items: center;
+            }
+            .item-row-mobile {
+                display: none;
+            }
+            .purchase-input {
+                border: 1px solid #e5e7eb;
+                border-radius: 8px;
+                padding: 8px 12px;
+                font-size: 14px;
+                transition: border-color 0.2s;
+            }
+            .purchase-input:focus {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+                outline: none;
+            }
+            .purchase-input[readonly] {
+                background-color: #f9fafb;
+                border-color: transparent;
+            }
+        }
+
+        /* 响应式布局：手机端 */
+        @media (max-width: 768px) {
+            .sidebar {
+                display: none;
+            }
+            .mobile-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .mobile-header .store-name-pc {
+                display: none;
+            }
+            .mobile-nav {
+                display: flex;
+                justify-content: space-around;
+            }
+            
+            /* 为吸底栏留出空间 */
+            main {
+                padding-bottom: 160px !important; 
+                padding-top: 1rem !important;
+            }
+
+            .mobile-action-bar {
+                display: flex;
+            }
+            
+            /* 隐藏PC端的提交区域 */
+            .desktop-submit-area {
+                display: none !important;
+            }
+
+            /* 手机端商品卡片 */
+            .item-row-desktop {
+                display: none;
+            }
+            .item-row-mobile {
+                display: block;
+                background: #fff;
+                border: 1px solid #f3f4f6;
+                border-radius: 12px;
+                padding: 16px;
+                margin-bottom: 12px;
+                position: relative;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            }
+            .item-row-mobile .btn-delete {
+                position: absolute;
+                top: 12px;
+                right: 12px;
+                color: #9ca3af;
+                background: transparent;
+                border: none;
+                padding: 4px;
+                font-size: 18px;
+            }
+            .item-row-mobile .item-name {
+                font-weight: 600;
+                color: #1f2937;
+                font-size: 15px;
+                margin-bottom: 4px;
+                padding-right: 24px; /* 防止和删除按钮重叠 */
+            }
+            .item-row-mobile .item-barcode {
+                font-size: 12px;
+                color: #6b7280;
+                font-family: monospace;
+                margin-bottom: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 搜索遮罩层 -->
+    <div class="search-backdrop" id="search-backdrop"></div>
+
+    <!-- 手机端顶部导航 -->
+    <div class="mobile-header">
+        <div class="fw-bold fs-5">
+            <i class="bi bi-cart-plus me-1"></i> 创建进货单
+        </div>
+        <div class="small store-name-mobile badge bg-white text-primary rounded-pill px-3">{{ store.name }}</div>
+    </div>
+
+    <div class="container-fluid p-0">
+        <div class="row g-0">
+            <!-- Sidebar (PC) -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse show position-fixed h-100">
+                <div class="pt-4">
+                    <div class="text-center mb-5">
+                        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px;">
+                            <i class="bi bi-box-seam fs-2"></i>
+                        </div>
+                        <h5 class="text-white fw-bold mb-1">时令通讯</h5>
+                        <p class="text-secondary store-name-pc small">{{ store.name }}</p>
+                    </div>
+                    <ul class="nav flex-column px-2">
+                        <li class="nav-item"><a class="nav-link" href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door me-2"></i> 工作台</a></li>
+                        <li class="nav-item"><a class="nav-link active" href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus me-2"></i> 进货单录入</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square me-2"></i> 库存校正</a></li>
+                                        
+                </ul>
+                    <div class="position-absolute bottom-0 w-100 p-3">
+                        <a href="javascript:void(0)" onclick="confirmLogout()" class="btn btn-outline-secondary text-white border-secondary w-100 rounded-3">
+                            <i class="bi bi-box-arrow-right me-2"></i> 退出登录
+                        </a>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Main content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4" style="min-height: 100vh;">
+                <!-- PC端标题 -->
+                <div class="d-none d-md-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="mb-1 fw-bold text-gray-800">进货单录入</h3>
+                        <p class="text-muted small mb-0">通过条码或名称快速添加商品</p>
+                    </div>
+                </div>
+
+                <!-- Messages -->
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show rounded-3 shadow-sm border-0" role="alert">
+                            {% if message.tags == 'success' %}<i class="bi bi-check-circle-fill me-2"></i>
+                            {% elif message.tags == 'error' %}<i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            {% endif %}
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <div class="row g-4">
+                    <!-- 左侧：搜索商品 -->
+                    <div class="col-lg-5 col-xl-4">
+                        <div class="search-container mb-4">
+                            <div class="search-box shadow-sm rounded-4">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="product-search" class="form-control" placeholder="输入条码或商品名称搜索..." autocomplete="off">
+                            </div>
+                            <!-- 悬浮搜索结果框 -->
+                            <div id="search-results">
+                                <!-- 结果由JS动态填充 -->
+                            </div>
+                        </div>
+
+                        <!-- PC端：进货单提交记录 (左下角) -->
+                        <div class="card d-none d-lg-block border-0 shadow-sm h-auto">
+                            <div class="card-header bg-transparent d-flex justify-content-between align-items-center border-bottom-0 pb-0 pt-4">
+                                <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>近期提交记录</h6>
+                                <span class="badge bg-light text-secondary rounded-pill px-2">{{ purchase_history|length }}</span>
+                            </div>
+                            <div class="card-body">
+                                {% if purchase_history %}
+                                <div class="list-group list-group-flush" style="max-height: 400px; overflow-y: auto;">
+                                    {% for order in purchase_history|slice:":5" %}
+                                    <div class="list-group-item px-0 border-light py-3">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <div class="small fw-bold text-dark">{{ order.created_at|date:"m-d H:i" }}</div>
+                                            {% if order.status == 'success' %}
+                                            <span class="badge badge-success-subtle rounded-pill"><i class="bi bi-check-circle"></i> 成功</span>
+                                            {% elif order.status == 'pending' %}
+                                            <span class="badge badge-warning-subtle rounded-pill"><i class="bi bi-clock"></i> 已提交</span>
+                                            {% else %}
+                                            <div class="text-end">
+                                                <span class="badge badge-danger-subtle rounded-pill mb-1"><i class="bi bi-x-circle"></i> 已驳回</span>
+                                                <button type="button" class="btn btn-link btn-sm p-0 d-block ms-auto text-primary text-decoration-none re-edit-trigger" 
+                                                        data-remarks="{{ order.remarks|escapejs }}">
+                                                    <script type="application/json">{{ order.items_json|safe }}</script>
+                                                    <i class="bi bi-pencil-square"></i> 重新编辑
+                                                </button>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="small text-muted text-truncate" style="max-width: 100%;">
+                                            共 <span class="fw-bold text-primary">{{ order.total_quantity }}</span> 件: 
+                                            {% for item in order.items %}
+                                                {% firstof item.name product_name_map|get_item:item.barcode item.barcode %}({{ item.unitQuantity }}){% if not forloop.last %}、{% endif %}
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% else %}
+                                <div class="text-center py-5 text-muted small">
+                                    <i class="bi bi-receipt fs-3 d-block mb-2 text-light"></i>
+                                    暂无近期记录
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧：表单 -->
+                    <div class="col-lg-7 col-xl-8">
+                        <div class="card border-0 shadow-sm mb-4">
+                            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                                <h5 class="mb-0 fw-bold"><i class="bi bi-list-check me-2 text-primary"></i>本次进货明细</h5>
+                                <span class="badge bg-primary rounded-pill px-3 py-2" id="total-count-badge">共 0 件</span>
+                            </div>
+                            <div class="card-body p-0">
+                                <form method="post" id="purchase-form" onsubmit="return handleFormSubmit();">
+                                    {% csrf_token %}
+                                    
+                                    <div class="p-3 p-md-4">
+                                        <!-- 表头 (PC) -->
+                                        <div class="row g-2 d-none d-md-flex text-muted small fw-bold mb-2 px-2">
+                                            <div class="col-3">条码</div>
+                                            <div class="col">商品名称</div>
+                                            <div class="col-auto" style="width: 130px; text-align: center;">进货数量</div>
+                                            <div class="col-auto" style="width: 40px;"></div>
+                                        </div>
+
+                                        <!-- 空状态占位 -->
+                                        <div id="empty-state" class="empty-cart-state">
+                                            <i class="bi bi-cart-x"></i>
+                                            <p class="mb-1 text-dark fw-bold">进货单还是空的</p>
+                                            <p class="small mb-0">请在上方搜索并添加商品</p>
+                                        </div>
+
+                                        <!-- Items Container -->
+                                        <div id="items-container">
+                                            <!-- 动态添加的内容会在这里 -->
+                                        </div>
+
+                                        <input type="hidden" name="items_json" id="items_json_input">
+                                    </div>
+
+                                    <!-- 备注与提交 (PC端显示) -->
+                                    <div class="bg-light p-3 p-md-4 border-top rounded-bottom-4 desktop-submit-area">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-7 mb-3 mb-md-0">
+                                                <div class="input-group">
+                                                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-pencil-square"></i></span>
+                                                    <input type="text" name="remarks" class="form-control border-start-0 ps-0" placeholder="添加整单备注信息 (选填)" style="background: white;">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-5 text-md-end">
+                                                <button type="button" class="btn btn-submit w-100 w-md-auto text-white" data-bs-toggle="modal" data-bs-target="#confirmModal" id="pc-submit-btn" disabled>
+                                                    <i class="bi bi-check2-circle me-1"></i> 确认生成进货单
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 移动端隐藏的备注输入框，用于表单提交收集数据 -->
+                                    <input type="hidden" id="mobile_remarks_hidden" name="mobile_remarks" value="">
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- 移动端：进货单提交记录 (显示在列表下方) -->
+                        <div class="card d-lg-none border-0 shadow-sm mt-4 mb-4">
+                            <div class="card-header bg-white py-3">
+                                <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>近期提交记录</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                {% if purchase_history %}
+                                <ul class="list-group list-group-flush">
+                                    {% for order in purchase_history|slice:":3" %}
+                                    <li class="list-group-item p-3">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="small fw-bold">{{ order.created_at|date:"m-d H:i" }}</span>
+                                            {% if order.status == 'success' %}
+                                            <span class="text-success small fw-bold"><i class="bi bi-check-circle"></i> 成功</span>
+                                            {% elif order.status == 'pending' %}
+                                            <span class="text-warning small fw-bold"><i class="bi bi-clock"></i> 已提交</span>
+                                            {% else %}
+                                            <div class="text-end">
+                                                <span class="text-danger small fw-bold"><i class="bi bi-x-circle"></i> 已驳回</span>
+                                                <a href="javascript:void(0)" class="small ms-2 text-primary text-decoration-none re-edit-trigger" 
+                                                   data-remarks="{{ order.remarks|escapejs }}">
+                                                    <script type="application/json">{{ order.items_json|safe }}</script>
+                                                    <i class="bi bi-pencil-square"></i> 重新编辑
+                                                </a>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="small text-muted text-truncate" style="max-width: 100%;">
+                                            共 <span class="fw-bold text-primary">{{ order.total_quantity }}</span> 件: 
+                                            {% for item in order.items %}
+                                                {% firstof item.name product_name_map|get_item:item.barcode item.barcode %}({{ item.unitQuantity }}){% if not forloop.last %}、{% endif %}
+                                            {% endfor %}
+                                        </div>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <div class="text-center py-4 text-muted small">暂无记录</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 移动端吸底操作栏 -->
+    <div class="mobile-action-bar">
+        <div>
+            <div class="text-muted small mb-0">合计数量</div>
+            <div class="fw-bold fs-4 text-primary" id="mobile-total-count">0 <span class="fs-6 fw-normal text-dark">件</span></div>
+        </div>
+        <button type="button" class="btn btn-submit text-white px-4 py-2 rounded-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" id="mobile-submit-btn" disabled>
+            生成进货单 <i class="bi bi-arrow-right-short"></i>
+        </button>
+    </div>
+
+    <!-- 手机端底部导航 -->
+    <div class="mobile-nav">
+        <a href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door"></i><span>工作台</span></a>
+        <a href="{% url 'clerk_create_purchase' %}" class="active"><i class="bi bi-cart-plus"></i><span>进货单</span></a>
+        <a href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square"></i><span>库存校正</span></a>
+        <a href="javascript:void(0)" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i><span>退出</span></a>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0" style="border-radius: 20px; overflow: hidden;">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold">确认进货清单</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive rounded-3 border mb-3" style="max-height: 300px;">
+                        <table class="table table-sm mb-0" id="confirm-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3 py-2 small">商品名称</th>
+                                    <th class="text-end pe-3 py-2 small">数量</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 移动端备注 -->
+                    <div class="d-md-none">
+                        <label class="form-label small fw-bold text-muted">备注</label>
+                        <input type="text" id="mobile-remarks-input" class="form-control form-control-sm rounded-3" placeholder="选填">
+                    </div>
+                    <!-- PC端备注预览 -->
+                    <div class="d-none d-md-block">
+                        <p class="small text-muted mb-1">备注 <span id="confirm-remarks" class="text-dark">-</span></p>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" id="confirmSubmitBtn" onclick="executeSubmit()">确认提交</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function executeSubmit() {
+            const form = document.getElementById('purchase-form');
+            if (handleFormSubmit()) {
+                form.submit();
+            }
+        }
+
+        
+    
+    // 监听重新编辑点击
+    document.addEventListener('click', function(e) {
+        const trigger = e.target.closest('.re-edit-trigger');
+        if (!trigger) return;
+        
+        e.preventDefault();
+        try {
+            const itemsJson = trigger.querySelector('script').textContent;
+            const items = JSON.parse(itemsJson);
+            const remarks = trigger.getAttribute('data-remarks');
+            reEditOrder(items, remarks);
+        } catch (err) {
+            console.error('解析订单数据失败:', err);
+            alert('读取订单数据失败');
+        }
+    });
+
+    function reEditOrder(items, remarks) {
+        if (!confirm('确定要清空当前列表并载入选中的订单内容吗？')) return;
+        
+        // 1. 清空当前容器
+        const container = document.getElementById('items-container');
+        container.innerHTML = '';
+        itemIndex = 0;
+        
+        // 2. 填充备注
+        const pcRemarks = document.querySelector('input[name="remarks"]');
+        const mobRemarks = document.getElementById('mobile-remarks-input');
+        if (pcRemarks) pcRemarks.value = remarks;
+        if (mobRemarks) mobRemarks.value = remarks;
+        
+        // 3. 循环添加商品
+        // 逆序添加，因为 addProductToForm 使用 insertBefore(..., firstChild)
+        const reversedItems = [...items].reverse();
+        reversedItems.forEach(item => {
+            // 这里调用现有的 addProductToForm，但它期望的是 (barcode, name)
+            // 我们的 items 数组里有这两个字段
+            addProductToForm(item.barcode, item.name);
+            
+            // 刚添加的 row index 是最新的 itemIndex - 1
+            const currentIndex = itemIndex - 1;
+            syncQuantity(currentIndex, item.unitQuantity);
+        });
+        
+        // 4. 滚动到顶部
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        
+        // 5. 提示
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-info alert-dismissible fade show rounded-3 shadow-sm border-0 mt-3';
+        alertDiv.innerHTML = `<i class="bi bi-info-circle me-2"></i>订单内容已载入，请修改后重新提交。<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+        document.querySelector('main').prepend(alertDiv);
+    }
+
+        function confirmLogout() {
+            if (confirm('确定要退出登录吗？')) {
+                window.location.href = "{% url 'clerk_logout' %}";
+            }
+        }
+
+    let searchTimeout = null;
+    let currentSearchController = null;
+    let itemIndex = 0;
+    const searchInput = document.getElementById('product-search');
+    const searchResults = document.getElementById('search-results');
+    const searchBackdrop = document.getElementById('search-backdrop');
+    
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+        updateTotalCount();
+    });
+
+    // 搜索交互
+    searchInput.addEventListener('input', function() {
+        const keyword = this.value.trim();
+        clearTimeout(searchTimeout);
+        
+        if (keyword.length < 1) {
+            hideSearchResults();
+            if (currentSearchController) currentSearchController.abort();
+            return;
+        }
+        
+        searchTimeout = setTimeout(() => {
+            searchProducts(keyword);
+        }, 500);
+    });
+
+    searchBackdrop.addEventListener('click', () => {
+        clearTimeout(searchTimeout);
+        hideSearchResults();
+    });
+
+    function showSearchResults() {
+        searchResults.classList.add('show');
+        searchBackdrop.classList.add('show');
+    }
+
+    function hideSearchResults() {
+        searchResults.classList.remove('show');
+        searchBackdrop.classList.remove('show');
+    }
+
+    function searchProducts(keyword) {
+        if (currentSearchController) currentSearchController.abort();
+        if (!keyword) return;
+
+        currentSearchController = new AbortController();
+        searchResults.innerHTML = `<div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div>正在搜索...</div>`;
+        showSearchResults();
+
+        // 判断是否为13位纯数字条码 → 调用精确API搜索
+        const isFullBarcode = /^\d{13}$/.test(keyword);
+
+        if (isFullBarcode) {
+            fetch(`/clerk/ajax/search-barcode/?barcode=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
+                .then(response => response.json())
+                .then(data => {
+                    if (keyword !== searchInput.value.trim()) return;
+                    if (data.error) {
+                        searchResults.innerHTML = `<div class="p-4 text-muted text-center">${data.error}</div>`;
+                        return;
+                    }
+                    const p = data.product;
+                    const sourceTag = p.source === 'api'
+                        ? '<span class="badge bg-success ms-2" style="font-size:10px;">API实时</span>'
+                        : '';
+                    searchResults.innerHTML = `
+                        <div class="search-result-item d-flex justify-content-between align-items-center"
+                           onclick="addProductToForm('${p.barcode}', '${p.name.replace(/'/g, "\\'")}')">
+                            <div class="pe-3 overflow-hidden">
+                                <div class="fw-bold text-dark text-truncate" style="font-size: 15px;">${p.name}${sourceTag}</div>
+                                <div class="text-muted small mt-1 font-monospace">${p.barcode}</div>
+                            </div>
+                            <div class="text-primary flex-shrink-0"><i class="bi bi-plus-circle-fill fs-4"></i></div>
+                        </div>`;
+                })
+                .catch(err => {
+                    if (err.name === 'AbortError') return;
+                    searchResults.innerHTML = `<div class="p-3 text-danger text-center">搜索失败</div>`;
+                });
+        } else {
+            fetch(`/clerk/ajax/search-products/?keyword=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
+                .then(response => response.json())
+                .then(data => {
+                    if (keyword !== searchInput.value.trim()) return;
+                    if (data.error) {
+                        searchResults.innerHTML = `<div class="p-3 text-danger text-center">${data.error}</div>`;
+                        return;
+                    }
+                    if (data.products.length === 0) {
+                        searchResults.innerHTML = `<div class="p-4 text-muted text-center">未找到相关商品</div>`;
+                        return;
+                    }
+                    searchResults.innerHTML = data.products.map(p => `
+                        <div class="search-result-item d-flex justify-content-between align-items-center"
+                           onclick="addProductToForm('${p.barcode}', '${p.name.replace(/'/g, "\\'")}')">
+                            <div class="pe-3 overflow-hidden">
+                                <div class="fw-bold text-dark text-truncate" style="font-size: 15px;">${p.name}</div>
+                                <div class="text-muted small mt-1 font-monospace">${p.barcode}</div>
+                            </div>
+                            <div class="text-primary flex-shrink-0"><i class="bi bi-plus-circle-fill fs-4"></i></div>
+                        </div>
+                    `).join('');
+                })
+                .catch(err => {
+                    if (err.name === 'AbortError') return;
+                    searchResults.innerHTML = `<div class="p-3 text-danger text-center">搜索失败</div>`;
+                });
+        }
+    }
+
+    function addProductToForm(barcode, name) {
+        clearTimeout(searchTimeout);
+        hideSearchResults();
+        searchInput.value = '';
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) emptyState.style.display = 'none';
+
+        const existingRow = findExistingItemRow(barcode);
+        if (existingRow) {
+            const index = existingRow.id.split('-').pop();
+            const input = document.getElementById(`hidden_qty_${index}`);
+            syncQuantity(index, (parseInt(input.value) || 0) + 1);
+            return;
+        }
+
+        const container = document.getElementById('items-container');
+        const wrapper = document.createElement('div');
+        wrapper.className = 'item-row-wrapper mb-2';
+        wrapper.id = `item-row-${itemIndex}`;
+        wrapper.innerHTML = `
+            <input type="hidden" id="barcode_${itemIndex}" value="${barcode}">
+            <input type="hidden" id="name_${itemIndex}" value="${name}">
+            <input type="hidden" id="hidden_qty_${itemIndex}" value="1">
+            <div class="item-row-desktop px-2">
+                <div class="col-3 pe-2 text-truncate font-monospace small text-muted">${barcode}</div>
+                <div class="col pe-3 text-truncate fw-bold text-dark">${name}</div>
+                <div class="col-auto" style="width: 130px;">
+                    <div class="stepper mx-auto">
+                        <button type="button" onclick="updateQuantity(${itemIndex}, -1)"><i class="bi bi-dash"></i></button>
+                        <input type="number" id="pc_qty_${itemIndex}" value="1" min="1" onchange="syncQuantity(${itemIndex}, this.value)">
+                        <button type="button" onclick="updateQuantity(${itemIndex}, 1)"><i class="bi bi-plus"></i></button>
+                    </div>
+                </div>
+                <div class="col-auto text-end" style="width: 40px;">
+                    <button type="button" class="btn btn-link text-danger p-0 border-0" onclick="removeItem(${itemIndex})"><i class="bi bi-trash fs-5"></i></button>
+                </div>
+            </div>
+            <div class="item-row-mobile">
+                <button type="button" class="btn-delete" onclick="removeItem(${itemIndex})"><i class="bi bi-x-circle-fill"></i></button>
+                <div class="item-name">${name}</div>
+                <div class="item-barcode">${barcode}</div>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-light">
+                    <span class="text-muted small">进货数量</span>
+                    <div class="stepper">
+                        <button type="button" onclick="updateQuantity(${itemIndex}, -1)"><i class="bi bi-dash"></i></button>
+                        <input type="number" id="mob_qty_${itemIndex}" value="1" min="1" onchange="syncQuantity(${itemIndex}, this.value)">
+                        <button type="button" onclick="updateQuantity(${itemIndex}, 1)"><i class="bi bi-plus text-primary"></i></button>
+                    </div>
+                </div>
+            </div>`;
+        container.insertBefore(wrapper, container.firstChild);
+        itemIndex++;
+        updateTotalCount();
+    }
+
+    function findExistingItemRow(barcode) {
+        const rows = document.querySelectorAll('.item-row-wrapper');
+        for (let row of rows) {
+            const index = row.id.split('-').pop();
+            if (document.getElementById(`barcode_${index}`).value === barcode) return row;
+        }
+        return null;
+    }
+
+    function updateQuantity(index, change) {
+        const input = document.getElementById(`hidden_qty_${index}`);
+        let newVal = (parseInt(input.value) || 1) + change;
+        syncQuantity(index, newVal < 1 ? 1 : newVal);
+    }
+
+    function syncQuantity(index, val) {
+        let v = parseInt(val);
+        if (isNaN(v) || v < 1) v = 1;
+        document.getElementById(`hidden_qty_${index}`).value = v;
+        document.getElementById(`pc_qty_${index}`).value = v;
+        document.getElementById(`mob_qty_${index}`).value = v;
+        updateTotalCount();
+    }
+
+    function removeItem(index) {
+        const row = document.getElementById(`item-row-${index}`);
+        if (row) {
+            row.style.opacity = '0';
+            setTimeout(() => { row.remove(); updateTotalCount(); }, 300);
+        }
+    }
+
+    function updateTotalCount() {
+        const qtyInputs = document.querySelectorAll('input[id^="hidden_qty_"]');
+        let total = 0;
+        qtyInputs.forEach(i => total += parseInt(i.value) || 0);
+
+        const badge = document.getElementById('total-count-badge');
+        const mobileTotal = document.getElementById('mobile-total-count');
+        const pcBtn = document.getElementById('pc-submit-btn');
+        const mobBtn = document.getElementById('mobile-submit-btn');
+        const emptyState = document.getElementById('empty-state');
+
+        if (badge) badge.textContent = `共 ${total} 件`;
+        if (mobileTotal) mobileTotal.innerHTML = `${total} <span class="fs-6 fw-normal text-dark">件</span>`;
+
+        const hasItems = total > 0;
+        if (pcBtn) pcBtn.disabled = !hasItems;
+        if (mobBtn) mobBtn.disabled = !hasItems;
+        if (emptyState) emptyState.style.display = hasItems ? 'none' : 'block';
+    }
+
+    const confirmModal = document.getElementById('confirmModal');
+    if (confirmModal) {
+        confirmModal.addEventListener('show.bs.modal', function() {
+            const items = document.querySelectorAll('.item-row-wrapper');
+            const tbody = document.querySelector('#confirm-table tbody');
+            tbody.innerHTML = '';
+
+            items.forEach(wrapper => {
+                const index = wrapper.id.split('-').pop();
+                const name = document.getElementById(`name_${index}`).value;
+                const qty = parseInt(document.getElementById(`hidden_qty_${index}`).value);
+
+                if (name && qty > 0) {
+                    const tr = document.createElement('tr');
+                    tr.className = "border-bottom border-light";
+                    tr.innerHTML = `
+                        <td class="ps-3 py-2 text-dark text-truncate" style="max-width: 200px;">${name}</td>
+                        <td class="text-end pe-3 py-2 fw-bold text-primary">x ${qty}</td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            });
+
+            // 处理备注显示 (PC端输入框)
+            const pcRemarks = document.querySelector('input[name="remarks"]').value;
+            const confirmRemarksObj = document.getElementById('confirm-remarks');
+            if (confirmRemarksObj) {
+                confirmRemarksObj.textContent = pcRemarks || '-';
+            }
+        });
+    }
+
+    function handleFormSubmit() {
+        const btn = document.getElementById('confirmSubmitBtn');
+        const items = [];
+        
+        document.querySelectorAll('.item-row-wrapper').forEach(wrapper => {
+            const index = wrapper.id.split('-').pop();
+            const barcode = document.getElementById(`barcode_${index}`).value;
+            const name = document.getElementById(`name_${index}`).value;
+            const qty = parseInt(document.getElementById(`hidden_qty_${index}`).value);
+            
+            if (barcode && qty > 0) {
+                items.push({
+                    barcode: barcode,
+                    name: name,
+                    unitQuantity: qty
+                });
+            }
+        });
+
+        if (items.length === 0) {
+            alert('请添加至少一个商品');
+            return false;
+        }
+
+        document.getElementById('items_json_input').value = JSON.stringify(items);
+        
+        if (window.innerWidth < 768) {
+            const mobRemarks = document.getElementById('mobile-remarks-input').value;
+            document.querySelector('input[name="remarks"]').value = mobRemarks;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>提交中...';
+        return true;
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,409 @@
+{% extends 'base.html' %}
+
+{% block title %}审批中心 - 时令通讯{% endblock %}
+
+{% block extra_css %}
+<style>
+    .audit-card {
+        background: #fff;
+        border-radius: 16px;
+        border: none;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        margin-bottom: 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .audit-card.pending { border-left: 4px solid #fbbf24; }
+    .audit-card.success, .audit-card.approved { border-left: 4px solid #22c55e; }
+    .audit-card.partially_approved { border-left: 4px solid #3b82f6; }
+    .audit-card.rejected { border-left: 4px solid #ef4444; }
+    
+    .audit-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+    .audit-header-left {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .audit-store {
+        font-weight: 700;
+        color: #111827;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .audit-meta {
+        font-size: 0.75rem;
+        color: #6B7280;
+        display: flex;
+        gap: 12px;
+    }
+    .audit-meta-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    
+    .audit-body {
+        background: #f9fafb;
+        border-radius: 12px;
+        padding: 12px;
+    }
+    .audit-items-title {
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .audit-item {
+        display: flex;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 0.85rem;
+    }
+    .audit-item:last-child {
+        border-bottom: none;
+    }
+    .audit-item-name {
+        flex: 1;
+        color: #374151;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-right: 8px;
+    }
+    .audit-item-info {
+        color: #6B7280;
+        font-size: 0.8rem;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    
+    .audit-remarks {
+        font-size: 0.8rem;
+        color: #6B7280;
+        padding: 8px 12px;
+        background: #f9fafb;
+        border-radius: 8px;
+        margin-top: 8px;
+    }
+    
+    .nav-tabs {
+        border-bottom: 2px solid #f3f4f6;
+        gap: 8px;
+    }
+    .nav-tabs .nav-link {
+        border: none;
+        color: #6b7280;
+        font-weight: 600;
+        padding: 12px 20px;
+        border-radius: 12px 12px 0 0;
+        position: relative;
+    }
+    .nav-tabs .nav-link.active {
+        color: var(--primary-color, #4f46e5);
+        background: transparent;
+    }
+    .nav-tabs .nav-link.active::after {
+        content: '';
+        position: absolute;
+        bottom: -2px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--primary-color, #4f46e5);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h3><i class="bi bi-shield-check me-2"></i>审批中心</h3>
+    <p class="text-muted small">统一管理各门店提交的库存校正及进货申请</p>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show rounded-4 shadow-sm border-0" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Tab Navigation -->
+<ul class="nav nav-tabs mb-4" id="auditTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="correction-tab" data-bs-toggle="tab" data-bs-target="#correction-pane" type="button" role="tab">
+            库存校正
+            {% if pending_correction_count > 0 %}
+            <span class="badge bg-warning ms-1">{{ pending_correction_count }}</span>
+            {% endif %}
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="purchase-tab" data-bs-toggle="tab" data-bs-target="#purchase-pane" type="button" role="tab">
+            进货审批
+            {% if pending_purchase_count > 0 %}
+            <span class="badge bg-warning ms-1">{{ pending_purchase_count }}</span>
+            {% endif %}
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="auditTabsContent">
+    <!-- Tab 1: 库存校正 -->
+    <div class="tab-pane fade show active" id="correction-pane" role="tabpanel">
+        {% for correction in corrections %}
+        <div class="audit-card {{ correction.status }}">
+            <div class="audit-header">
+                <div class="audit-header-left">
+                    <div class="audit-store"><i class="bi bi-shop text-primary"></i> {{ correction.store.name }}</div>
+                    <div class="audit-meta">
+                        <span class="audit-meta-item"><i class="bi bi-person"></i> {{ correction.clerk.name }}</span>
+                        <span class="audit-meta-item"><i class="bi bi-clock"></i> {{ correction.created_at|date:"Y-m-d H:i" }}</span>
+                    </div>
+                </div>
+                <div>
+                    {% if correction.status == 'pending' %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 rounded-pill">待审核</span>
+                    {% elif correction.status == 'approved' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 rounded-pill">已执行</span>
+                    {% elif correction.status == 'partially_approved' %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle px-3 rounded-pill">部分成功</span>
+                    {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 rounded-pill">已驳回</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="audit-body">
+                <div class="audit-items-title">
+                    <span><i class="bi bi-list-ul me-2"></i>校正明细 (共 {{ correction.items|length }} 条)</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="checkAllLiveStock({{ correction.id }})">
+                        <i class="bi bi-arrow-repeat"></i> 核对实时库存
+                    </button>
+                </div>
+                {% for item in correction.items %}
+                <div class="audit-item" id="item-{{ correction.id }}-{{ item.barcode }}">
+                    <span class="audit-item-name">{{ item.name }}</span>
+                    <div class="audit-item-info">
+                        <span class="text-decoration-line-through text-muted small">{{ item.old_stock }}</span>
+                        <i class="bi bi-arrow-right mx-1 small text-muted"></i>
+                        <span class="fw-bold text-dark">{{ item.new_stock }}</span>
+                        <span class="live-stock-badge badge 
+                              {% if correction.status == 'approved' or correction.status == 'partially_approved' %}
+                              bg-success-subtle text-success
+                              {% else %}
+                              bg-secondary-subtle text-secondary
+                              {% endif %} ms-2" 
+                              data-barcode="{{ item.barcode }}" data-store-id="{{ correction.store.id }}">
+                            {% if correction.status == 'approved' or correction.status == 'partially_approved' %}
+                            已核对
+                            {% else %}
+                            待核对
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <div class="d-flex justify-content-end align-items-center gap-2 mt-1">
+                {% if correction.status == 'pending' or correction.status == 'partially_approved' %}
+                    {% if not correction.is_live_checked %}
+                    <span class="text-muted small"><i class="bi bi-info-circle"></i> 请先核对</span>
+                    {% endif %}
+                    <form method="post" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="correction_id" value="{{ correction.id }}">
+                        <input type="hidden" name="action" value="approve">
+                        <button type="submit" class="btn btn-success btn-sm px-3 rounded-pill" 
+                                id="approve-btn-{{ correction.id }}" {% if not correction.is_live_checked %}disabled{% endif %}>
+                            确认执行
+                        </button>
+                    </form>
+                    <button type="button" class="btn btn-outline-danger btn-sm px-3 rounded-pill" onclick="showRejectModal({{ correction.id }})">驳回</button>
+                {% else %}
+                    {% if correction.reject_reason %}<small class="text-danger">原因: {{ correction.reject_reason }}</small>{% endif %}
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center py-5 text-muted bg-white rounded-4">暂无记录</div>
+        {% endfor %}
+    </div>
+
+    <!-- Tab 2: 进货审批 -->
+    <div class="tab-pane fade" id="purchase-pane" role="tabpanel">
+        {% for order in purchase_orders %}
+        <div class="audit-card {{ order.status }}">
+            <div class="audit-header">
+                <div class="audit-header-left">
+                    <div class="audit-store"><i class="bi bi-cart-check text-primary"></i> {{ order.store.name }}</div>
+                    <div class="audit-meta">
+                        <span class="audit-meta-item"><i class="bi bi-person"></i> {{ order.clerk.name }}</span>
+                        <span class="audit-meta-item"><i class="bi bi-clock"></i> {{ order.created_at|date:"Y-m-d H:i" }}</span>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="fw-bold text-primary mb-1">¥{{ order.total_amount }}</div>
+                    {% if order.status == 'pending' %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 rounded-pill">待审核</span>
+                    {% elif order.status == 'success' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 rounded-pill">已入库</span>
+                    {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 rounded-pill">已驳回</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="audit-body">
+                <div class="audit-items-title">
+                    <span><i class="bi bi-box-seam me-2"></i>进货清单 (共 {{ order.total_quantity }} 件)</span>
+                </div>
+                {% for item in order.items %}
+                <div class="audit-item">
+                    <span class="audit-item-name">{{ item.name }}</span>
+                    <div class="audit-item-info">
+                        <span class="badge bg-light text-dark border">x{{ item.unitQuantity }}</span>
+                        <span class="small text-muted ms-2">单价:¥{{ item.unitBuyPrice }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+                {% if order.remarks %}
+                <div class="mt-2 pt-2 border-top border-light small text-muted">
+                    <i class="bi bi-chat-left-text me-1"></i>备注: {{ order.remarks }}
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="d-flex justify-content-end align-items-center gap-2 mt-1">
+                {% if order.status == 'pending' %}
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="purchase_id" value="{{ order.id }}">
+                    <input type="hidden" name="action" value="purchase_approve">
+                    <button type="submit" class="btn btn-primary btn-sm px-4 rounded-pill" onclick="return confirm('确认审核通过并同步到银豹吗？')">
+                        通过并入库
+                    </button>
+                </form>
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="purchase_id" value="{{ order.id }}">
+                    <input type="hidden" name="action" value="purchase_reject">
+                    <button type="submit" class="btn btn-outline-danger btn-sm px-3 rounded-pill" onclick="return confirm('确定要驳回该申请吗？')">
+                        驳回
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center py-5 text-muted bg-white rounded-4">暂无进货申请记录</div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- 驳回弹窗 (库存校正专用) -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">驳回库存校正</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="correction_id" id="reject-correction-id">
+                <input type="hidden" name="action" value="reject">
+                <div class="modal-body py-0">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">驳回原因 (必填)</label>
+                        <textarea name="reject_reason" class="form-control rounded-3" rows="3" placeholder="请输入驳回原因..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4">确认驳回</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// JS 逻辑保持不变
+
+document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get('tab');
+    if (tab === 'purchase') {
+        const purchaseTab = document.getElementById('purchase-tab');
+        if (purchaseTab) {
+            bootstrap.Tab.getOrCreateInstance(purchaseTab).show();
+        }
+    }
+});
+
+function showRejectModal(id) {
+    document.getElementById('reject-correction-id').value = id;
+    const modal = new bootstrap.Modal(document.getElementById('rejectModal'));
+    modal.show();
+}
+
+async function checkAllLiveStock(id) {
+    const items = document.querySelectorAll(`[id^="item-${id}-"] .live-stock-badge`);
+    let completedCount = 0;
+    let hasError = false;
+
+    for (let badge of items) {
+        const barcode = badge.getAttribute('data-barcode');
+        const storeId = badge.getAttribute('data-store-id');
+        badge.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        try {
+            const res = await fetch(`/correction/ajax/live-stock/?barcode=${barcode}&store_id=${storeId}`);
+            const data = await res.json();
+            if (data.status === 'success') {
+                badge.innerHTML = `实时: ${data.stock}`;
+                badge.className = 'live-stock-badge badge bg-success-subtle text-success ms-2';
+            } else {
+                badge.innerHTML = '重试';
+                hasError = true;
+            }
+        } catch(e) {
+            badge.innerHTML = '错误';
+            hasError = true;
+        }
+        completedCount++;
+    }
+    
+    if (completedCount === items.length && !hasError) {
+        markAsChecked(id);
+    }
+}
+
+async function markAsChecked(id) {
+    const formData = new FormData();
+    formData.append('correction_id', id);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    const res = await fetch('/correction/ajax/mark-checked/', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.status === 'success') {
+        const btn = document.getElementById(`approve-btn-${id}`);
+        if (btn) btn.disabled = false;
+    }
+}
+</script>
+{% endblock %}

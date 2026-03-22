@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}库存缓存管理 - 银豹库存管理{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0"><i class="bi bi-database me-2"></i>库存缓存管理</h3>
+    <a href="{% url 'inventory_alert' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> 返回预警分析
+    </a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert" style="border-radius: 12px;">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <!-- 左侧：待处理校正 -->
+    <div class="col-lg-4">
+        <div class="card border-warning h-100 shadow-sm" style="border-radius: 16px;">
+            <div class="card-header bg-warning bg-opacity-10" style="border-radius: 16px 16px 0 0;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-pencil-square text-warning me-2"></i>待处理校正</h5>
+                    {% if pending_corrections %}
+                    <span class="badge bg-warning">{{ pending_corrections|length }} 条</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body p-0" style="max-height: 600px; overflow-y: auto;">
+                {% if pending_corrections %}
+                    {% for correction in pending_corrections %}
+                    <div class="border-bottom p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <strong class="text-dark">{{ correction.store.name }}</strong>
+                                <span class="badge bg-secondary ms-1">{{ correction.clerk.name }}</span>
+                            </div>
+                            <small class="text-muted">{{ correction.created_at|date:"m-d H:i" }}</small>
+                        </div>
+                        <div class="small mb-2">
+                            {% for item in correction.items %}
+                            <div class="mb-1">
+                                <span class="text-muted">{{ item.name }}:</span> 
+                                <span class="text-decoration-line-through text-secondary">{{ item.old_stock }}</span>
+                                <i class="bi bi-arrow-right mx-1 small text-muted"></i>
+                                <span class="text-success fw-bold">{{ item.new_stock }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% if correction.remarks %}
+                        <div class="small text-muted mb-3 p-2 bg-light rounded"><i class="bi bi-chat-left-text me-1"></i>{{ correction.remarks }}</div>
+                        {% endif %}
+                        <div class="d-flex gap-2">
+                            <form method="post" class="flex-grow-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="correction_id" value="{{ correction.id }}">
+                                <input type="hidden" name="action" value="approve">
+                                <button type="submit" class="btn btn-sm btn-success w-100 rounded-pill" onclick="return confirm('确定要确认此校正吗？将直接修改银豹库存！')">
+                                    <i class="bi bi-check-lg"></i> 确认执行
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="showRejectModal({{ correction.id }})">
+                                <i class="bi bi-x-lg"></i> 驳回
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-check-circle fs-1 d-block mb-2 opacity-25"></i>
+                    暂无待处理校正
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：缓存管理 -->
+    <div class="col-lg-8">
+        <div class="card mb-4 shadow-sm" style="border-radius: 16px;">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-3">
+                    <button type="button" class="btn btn-primary px-4 rounded-pill" id="btn-refresh-all" onclick="startFullSync()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新所有门店库存缓存
+                    </button>
+                    <span class="text-muted small">建议空闲时间执行，每店约需 5-10 秒</span>
+                </div>
+                
+                <!-- 进度条容器 -->
+                <div id="sync-progress-container" class="mt-4 d-none">
+                    <div class="d-flex justify-content-between mb-2 small fw-bold">
+                        <span id="sync-status-text" class="text-primary">准备同步...</span>
+                        <span id="sync-progress-percent">0%</span>
+                    </div>
+                    <div class="progress" style="height: 12px; border-radius: 6px;">
+                        <div id="sync-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+                    </div>
+                    <div id="sync-log" class="mt-3 p-3 bg-dark text-light border-0 rounded-4 small font-monospace" style="max-height: 200px; overflow-y: auto; line-height: 1.6; opacity: 0.9;">
+                    </div>
+                </div>
+
+                <div class="mt-3 pt-3 border-top small text-muted">
+                    <i class="bi bi-info-circle me-1"></i> 
+                    缓存机制: 系统会优先读取本地 PSM JSON 备份，以保证极端情况下的分析可用性。全量刷新将直接向银豹 API 请求最新数据并同步至缓存。
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0" style="border-radius: 16px;">
+            <div class="card-header bg-white py-3" style="border-radius: 16px 16px 0 0;">
+                <h5 class="mb-0 fw-bold">各门店缓存状态</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">门店</th>
+                                <th>缓存来源</th>
+                                <th>缓存状态</th>
+                                <th>记录数</th>
+                                <th>最后同步时间</th>
+                                <th class="pe-4 text-end">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for store in stores %}
+                            <tr>
+                                <td class="ps-4">
+                                    <span class="fw-bold">{{ store.name }}</span>
+                                </td>
+                                <td>
+                                    {% with cache_status_map|get_item:store.id as cs %}
+                                    {% if cs and cs.has_cache %}
+                                        {% if cs.source == 'json_file' %}
+                                        <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2">PSM文件</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2">Redis</span>
+                                        {% endif %}
+                                    {% else %}
+                                    <span class="badge bg-light text-muted rounded-pill px-2">无</span>
+                                    {% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    {% with cache_status_map|get_item:store.id as cs %}
+                                    {% if cs and cs.has_cache %}
+                                    <span class="text-success small fw-bold"><i class="bi bi-check-circle-fill"></i> 已就绪</span>
+                                    {% else %}
+                                    <span class="text-warning small fw-bold"><i class="bi bi-clock"></i> 待拉取</span>
+                                    {% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    {% with cache_status_map|get_item:store.id as cs %}
+                                    <span class="font-monospace">{% if cs and cs.has_cache %}{{ cs.record_count }}{% else %}-{% endif %}</span>
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    {% with cache_status_map|get_item:store.id as cs %}
+                                    <span class="text-muted small">{% if cs and cs.refresh_time %}{{ cs.refresh_time }}{% else %}-{% endif %}</span>
+                                    {% endwith %}
+                                </td>
+                                <td class="pe-4 text-end">
+                                    <form method="post" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="refresh_single">
+                                        <input type="hidden" name="store_id" value="{{ store.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                            <i class="bi bi-arrow-repeat"></i> 单店刷新
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 驳回弹窗 -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 20px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">驳回库存校正</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="correction_id" id="reject-correction-id">
+                <input type="hidden" name="action" value="reject">
+                <div class="modal-body py-0">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">驳回原因</label>
+                        <textarea name="reject_reason" class="form-control" rows="3" placeholder="请输入驳回原因..." required style="border-radius: 12px;"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">确认驳回</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 定义需要同步的门店列表
+    let storesToSync = [
+        {% for store in stores %}
+        { id: "{{ store.id }}", name: "{{ store.name }}" },
+        {% endfor %}
+    ];
+
+    async function startFullSync() {
+        if (!confirm('确定要开始全量同步吗？系统将逐店拉取最新库存数据并更新本地缓存。')) return;
+
+        const btn = document.getElementById('btn-refresh-all');
+        const container = document.getElementById('sync-progress-container');
+        const progressBar = document.getElementById('sync-progress-bar');
+        const progressPercent = document.getElementById('sync-progress-percent');
+        const statusText = document.getElementById('sync-status-text');
+        const log = document.getElementById('sync-log');
+
+        btn.disabled = true;
+        container.classList.remove('d-none');
+        log.innerHTML = `<div class="text-info">[系统] 任务启动：共计 ${storesToSync.length} 家门店</div>`;
+        
+        let successCount = 0;
+        let failCount = 0;
+        const total = storesToSync.length;
+
+        for (let i = 0; i < total; i++) {
+            const store = storesToSync[i];
+            
+            // 更新进度条和文字 (i 是当前完成数，i+1 是当前正在进行的店)
+            statusText.innerText = `正在同步: ${store.name} (${i + 1}/${total})`;
+            
+            addLog(`[${new Date().toLocaleTimeString()}] 正在连接银豹拉取 [${store.name}] ...`);
+
+            try {
+                // 增加随机延迟模拟或防止频率过快（可选）
+                const response = await fetch(`/cache/ajax/refresh-single/?store_id=${store.id}`);
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    successCount++;
+                    addLog(`<span class="text-success">✓ [${store.name}] 刷新成功 - 记录数: ${data.record_count}</span>`);
+                } else {
+                    failCount++;
+                    addLog(`<span class="text-danger">✗ [${store.name}] 刷新失败: ${data.message}</span>`);
+                }
+            } catch (err) {
+                failCount++;
+                addLog(`<span class="text-danger">✗ [${store.name}] 异常: 网络连接超时或服务器无响应</span>`);
+            }
+            
+            // 每次同步完一个店后更新百分比
+            const percent = Math.round(((i + 1) / total) * 100);
+            progressBar.style.width = `${percent}%`;
+            progressPercent.innerText = `${percent}%`;
+        }
+
+        progressBar.classList.remove('progress-bar-animated');
+        statusText.innerText = `同步结束：成功 ${successCount}，失败 ${failCount}`;
+        addLog(`<b class="text-white">[${new Date().toLocaleTimeString()}] 全量刷新任务全部结束。</b>`);
+        
+        setTimeout(() => {
+            if (confirm('全量刷新已结束。\n\n成功：' + successCount + ' 家\n失败：' + failCount + ' 家\n\n点击确定刷新页面以查看最新数据。')) {
+                location.reload();
+            } else {
+                btn.disabled = false;
+            }
+        }, 300);
+    }
+
+    function addLog(msg) {
+        const log = document.getElementById('sync-log');
+        const div = document.createElement('div');
+        div.innerHTML = msg;
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function showRejectModal(id) {
+        document.getElementById('reject-correction-id').value = id;
+        const modal = new bootstrap.Modal(document.getElementById('rejectModal'));
+        modal.show();
+    }
+</script>
+{% endblock %}

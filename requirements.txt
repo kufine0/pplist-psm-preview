@@ -1,0 +1,8 @@
+django>=4.2,<7.0
+gunicorn>=25.0
+redis>=5.0
+django-redis>=6.0
+requests>=2.32
+Pillow>=10.0
+django-simpleui
+whitenoise
