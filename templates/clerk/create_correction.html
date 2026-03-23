@@ -388,30 +388,64 @@
             searchResults.innerHTML = '<div class="p-4 text-center text-muted"><div class="spinner-border spinner-border-sm me-2"></div>搜索中...</div>';
             showResults();
 
-            fetch(`/clerk/ajax/search-products/?keyword=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
-                .then(r => r.json())
-                .then(data => {
-                    if (keyword !== searchInput.value.trim()) return;
-                    if (!data.products || data.products.length === 0) {
-                        searchResults.innerHTML = '<div class="p-4 text-center text-muted">未找到商品</div>';
-                        return;
-                    }
-                    searchResults.innerHTML = data.products.map(p => `
-                        <div class="search-result-item d-flex justify-content-between align-items-center" onclick="verifyAndAdd('${p.barcode}', '${p.name.replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${p.uid}')">
-                            <div class="overflow-hidden me-2">
-                                <div class="fw-bold text-truncate">${p.name}</div>
-                                <div class="small text-muted font-monospace"><i class="bi bi-upc-scan me-1"></i>${p.barcode}</div>
+            // 判断是否为13位纯数字条码 -> 调用精确API搜索
+            const isFullBarcode = /^\d{13}$/.test(keyword);
+
+            if (isFullBarcode) {
+                fetch(`/clerk/ajax/search-barcode/?barcode=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (keyword !== searchInput.value.trim()) return;
+                        if (data.error) {
+                            searchResults.innerHTML = `<div class="p-4 text-muted text-center">${data.error}</div>`;
+                            return;
+                        }
+                        const p = data.product;
+                        const sourceTag = p.source === 'api' 
+                            ? '<span class="badge bg-success ms-2" style="font-size:10px;">API实时</span>' 
+                            : (p.source === 'cache' ? '<span class="badge bg-info ms-2" style="font-size:10px;">缓存</span>' : '');
+                        
+                        searchResults.innerHTML = `
+                            <div class="search-result-item d-flex justify-content-between align-items-center" onclick="verifyAndAdd('${p.barcode}', '${p.name.replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${p.uid}')">
+                                <div class="overflow-hidden me-2">
+                                    <div class="fw-bold text-truncate">${p.name}${sourceTag}</div>
+                                    <div class="small text-muted font-monospace"><i class="bi bi-upc-scan me-1"></i>${p.barcode}</div>
+                                </div>
+                                <div class="text-end flex-shrink-0">
+                                    <span class="badge bg-light text-secondary rounded-pill fw-normal" style="font-size: 10px;">库存: ${p.stock || 0}</span>
+                                </div>
+                            </div>`;
+                    })
+                    .catch(err => {
+                        if (err.name === 'AbortError') return;
+                        searchResults.innerHTML = '<div class="p-4 text-center text-danger">搜索失败</div>';
+                    });
+            } else {
+                fetch(`/clerk/ajax/search-products/?keyword=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (keyword !== searchInput.value.trim()) return;
+                        if (!data.products || data.products.length === 0) {
+                            searchResults.innerHTML = '<div class="p-4 text-center text-muted">未找到商品</div>';
+                            return;
+                        }
+                        searchResults.innerHTML = data.products.map(p => `
+                            <div class="search-result-item d-flex justify-content-between align-items-center" onclick="verifyAndAdd('${p.barcode}', '${p.name.replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${p.uid}')">
+                                <div class="overflow-hidden me-2">
+                                    <div class="fw-bold text-truncate">${p.name}</div>
+                                    <div class="small text-muted font-monospace"><i class="bi bi-upc-scan me-1"></i>${p.barcode}</div>
+                                </div>
+                                <div class="text-end flex-shrink-0">
+                                    <span class="badge bg-light text-secondary rounded-pill fw-normal" style="font-size: 10px;">缓存库存: ${p.stock}</span>
+                                </div>
                             </div>
-                            <div class="text-end flex-shrink-0">
-                                <span class="badge bg-light text-secondary rounded-pill fw-normal" style="font-size: 10px;">缓存库存: ${p.stock}</span>
-                            </div>
-                        </div>
-                    `).join('');
-                })
-                .catch(err => {
-                    if (err.name === 'AbortError') return;
-                    searchResults.innerHTML = '<div class="p-4 text-center text-danger">搜索失败</div>';
-                });
+                        `).join('');
+                    })
+                    .catch(err => {
+                        if (err.name === 'AbortError') return;
+                        searchResults.innerHTML = '<div class="p-4 text-center text-danger">搜索失败</div>';
+                    });
+            }
         }
 
         function verifyAndAdd(barcode, name, uid) {
