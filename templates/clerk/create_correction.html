@@ -201,7 +201,7 @@
                     <li class="nav-item"><a class="nav-link" href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door me-2"></i> 工作台</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus me-2"></i> 进货单录入</a></li>
                     <li class="nav-item"><a class="nav-link active" href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square me-2"></i> 库存校正</a></li>
-                                    
+                    <li class="nav-item"><a class="nav-link" href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt me-2"></i> 库存分布</a></li>
                 </ul>
                 <div class="position-absolute bottom-0 w-100 p-3">
                     <a href="javascript:void(0)" onclick="confirmLogout()" class="btn btn-outline-secondary text-white border-secondary w-100 rounded-3">
@@ -338,6 +338,7 @@
         <a href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door"></i><span>工作台</span></a>
         <a href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus"></i><span>进货单</span></a>
         <a href="{% url 'clerk_create_correction' %}" class="active"><i class="bi bi-pencil-square"></i><span>库存校正</span></a>
+        <a href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt"></i><span>库存分布</span></a>
         <a href="javascript:void(0)" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i><span>退出</span></a>
     </div>
 

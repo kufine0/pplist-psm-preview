@@ -120,6 +120,9 @@
                         <div class="fw-bold text-truncate">{{ sd.store_name }}</div>
                         <div class="text-muted mt-1" style="font-size: 10px;">
                             <span class="me-2">售: ¥{{ sd.sell_price }}</span>
+                            {% if sd.customer_price %}
+                            <span class="me-2 text-primary">会: ¥{{ sd.customer_price }}</span>
+                            {% endif %}
                             {% if can_view_buy_price %}
                             <span class="me-2 text-danger">进: ¥{{ sd.buy_price }}</span>
                             {% endif %}
@@ -159,23 +162,34 @@ function syncLiveStock(barcode, btn) {
     const $btn = $(btn);
     const $spinner = $btn.find('.loading-spinner');
     const $icon = $btn.find('.sync-icon');
+    const $btnText = $btn.find('span');
     
-    // 禁用按钮，显示 loading
     $btn.prop('disabled', true);
     $spinner.css('display', 'inline-block');
     $icon.hide();
+    const originalText = $btnText.text();
+    $btnText.text('正在同步...');
     
     $.ajax({
         url: "{% url 'ajax_live_distribution' %}",
         data: { barcode: barcode },
         success: function(response) {
             if (response.status === 'success') {
-                alert('该商品全店实时库存同步完成！');
-                location.reload(); 
+                $btnText.text('同步成功！');
+                // 使用带随机参数的 URL 强制刷新页面以获取最新缓存
+                setTimeout(() => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('t', new Date().getTime());
+                    window.location.href = url.toString();
+                }, 500);
+            } else {
+                alert('同步失败: ' + (response.error || '未知错误'));
+                $btnText.text(originalText);
             }
         },
         error: function(xhr) {
             alert('同步失败: ' + (xhr.responseJSON ? xhr.responseJSON.error : '未知错误'));
+            $btnText.text(originalText);
         },
         complete: function() {
             $btn.prop('disabled', false);

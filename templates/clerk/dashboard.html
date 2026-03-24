@@ -152,6 +152,7 @@
                     <li class="nav-item"><a class="nav-link active" href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door me-2"></i> 工作台</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus me-2"></i> 进货单录入</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square me-2"></i> 库存校正</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt me-2"></i> 库存分布</a></li>
                 </ul>
                 <div class="position-absolute bottom-0 w-100 p-3">
                     <a href="javascript:void(0)" onclick="confirmLogout()" class="btn btn-outline-secondary text-white border-secondary w-100 rounded-3">
@@ -199,6 +200,16 @@
                             <span class="badge bg-warning-subtle text-warning rounded-pill px-2 py-1 mt-2 small" style="font-size: 0.7rem;">今日: {{ stats.correction_today }}</span>
                         </a>
                     </div>
+
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <a href="{% url 'clerk_inventory_distribution' %}" class="card action-card shadow-sm bg-white">
+                            <div class="icon-circle bg-info-subtle text-info">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </div>
+                            <h4 class="fw-bold text-dark">库存分布</h4>
+                            <p class="text-muted mb-0 d-none d-md-block">跨店实时查询库存</p>
+                        </a>
+                    </div>
                 </div>
             </main>
         </div>
@@ -209,6 +220,7 @@
         <a href="{% url 'clerk_dashboard' %}" class="active"><i class="bi bi-house-door"></i><span>工作台</span></a>
         <a href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus"></i><span>进货单</span></a>
         <a href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square"></i><span>库存校正</span></a>
+        <a href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt"></i><span>库存分布</span></a>
         <a href="javascript:void(0)" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i><span>退出</span></a>
     </div>
 

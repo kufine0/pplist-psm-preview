@@ -31,6 +31,8 @@ urlpatterns = [
     path('clerk/ajax/live-stock/', views.clerk_get_live_stock, name='clerk_get_live_stock'),
     path('clerk/ajax/submit-correction/', views.clerk_submit_correction, name='clerk_submit_correction'),
     path('clerk/correction/history/', views.clerk_correction_history, name='clerk_correction_history'),
+    path('clerk/inventory/distribution/', views.clerk_inventory_distribution, name='clerk_inventory_distribution'),
+    path('clerk/ajax/live-distribution/', views.clerk_ajax_live_distribution, name='clerk_ajax_live_distribution'),
 
     # 兼容旧路径/备用
     path('inventory/cache/', views.inventory_cache, name='inventory_cache'),

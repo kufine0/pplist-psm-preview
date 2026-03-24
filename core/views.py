@@ -284,6 +284,95 @@ def clerk_dashboard(request):
         'stats': stats
     })
 
+def clerk_inventory_distribution(request):
+    """店员端查询商品在各店的库存分布 (屏蔽进价)"""
+    clerk_id = request.session.get('clerk_id')
+    if not clerk_id: return redirect('clerk_login')
+    
+    keyword = request.GET.get('keyword', '').strip()
+    clerk = Clerk.objects.get(id=clerk_id)
+    store = clerk.store
+    stores = Store.objects.filter(is_active=True)
+    
+    product_map = {}
+    if keyword:
+        for s in stores:
+            inventory, _ = pospal_api.get_inventory(s, use_cache=True)
+            cache_status = pospal_api.get_inventory_cache_status(s)
+            refresh_time = cache_status.get('refresh_time')
+            
+            for p in inventory:
+                name = str(p.get('name') or '')
+                barcode = str(p.get('barcode') or '')
+                if keyword.lower() in name.lower() or keyword.lower() in barcode.lower():
+                    if barcode not in product_map:
+                        product_map[barcode] = {
+                            'name': name,
+                            'barcode': barcode,
+                            'store_data': []
+                        }
+                    
+                    product_map[barcode]['store_data'].append({
+                        'store_name': s.name,
+                        'stock': p.get('stock', 0),
+                        'sell_price': p.get('sellPrice'),
+                        'customer_price': p.get('customerPrice'),
+                        'refresh_time': refresh_time
+                    })
+    
+    results = sorted(product_map.values(), key=lambda x: x['name'])[:50]
+    return render(request, 'clerk/inventory_distribution.html', {
+        'keyword': keyword,
+        'results': results,
+        'stores_count': stores.count(),
+        'store': store,
+        'clerk': clerk
+    })
+
+def clerk_ajax_live_distribution(request):
+    """AJAX: 店员端获取某个条码在所有店的实时库存 (15秒冷却, 屏蔽进价)"""
+    clerk_id = request.session.get('clerk_id')
+    if not clerk_id: return JsonResponse({'error': '未登录'}, status=401)
+    
+    barcode = request.GET.get('barcode', '').strip()
+    if not barcode: return JsonResponse({'error': '条码不能为空'}, status=400)
+    
+    # 频率限制: 15秒 (每个条码/每个店员)
+    limit_key = f"clerk_sync_limit_{clerk_id}_{barcode}"
+    if cache.get(limit_key):
+        return JsonResponse({'error': '同步过于频繁，请15秒后再试'}, status=429)
+        
+    stores = Store.objects.filter(is_active=True)
+    live_results = []
+    
+    for s in stores:
+        try:
+            client = pospal_api.PospalClient(s)
+            resp = client.request("/pospal-api2/openapi/v1/productOpenApi/queryProductByBarcode", 
+                                {"appId": s.app_id, "barcode": barcode}, 
+                                quota_action="clerk_live", quota_limit=50)
+            
+            if resp.is_success() and resp.data:
+                product_data = resp.data
+                # 后台悄悄更新全量缓存 (含进价)
+                pospal_api.update_local_inventory_cache(s, [product_data])
+                
+                # 仅将非敏感数据返回给店员前端
+                live_results.append({
+                    'store_id': s.id,
+                    'stock': float(product_data.get('stock', 0)),
+                    'sell_price': product_data.get('sellPrice'),
+                    'customer_price': product_data.get('customerPrice'),
+                    'refresh_time': timezone.localtime(timezone.now()).strftime('%H:%M')
+                })
+        except Exception as e:
+            logger.error(f"[{s.name}] 店员实时同步失败: {e}")
+            
+    # 设置 15 秒冷却
+    cache.set(limit_key, True, timeout=15)
+    
+    return JsonResponse({'status': 'success', 'data': live_results})
+
 def clerk_create_correction(request):
     """库存校正录入页面 (包含历史记录)"""
     cid = request.session.get('clerk_id')
@@ -802,6 +891,7 @@ def inventory_distribution(request):
                         'store_name': store.name,
                         'stock': p.get('stock', 0),
                         'sell_price': p.get('sellPrice'),
+                        'customer_price': p.get('customerPrice'),
                         'buy_price': p.get('buyPrice'),
                         'refresh_time': refresh_time
                     })
@@ -845,6 +935,7 @@ def ajax_live_distribution(request):
                     'store_id': store.id,
                     'stock': stock,
                     'sell_price': product_data.get('sellPrice'),
+                    'customer_price': product_data.get('customerPrice'),
                     'refresh_time': timezone.localtime(timezone.now()).strftime('%H:%M')
                 })
         except Exception as e:

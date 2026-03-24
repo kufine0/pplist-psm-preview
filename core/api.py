@@ -212,7 +212,7 @@ def update_local_inventory_cache(store, updates):
             target = inventory_data[idx]
             
             # 智能合并字段 (仅更新传入的字段)
-            for field in ['stock', 'sellPrice', 'buyPrice', 'name', 'barcode']:
+            for field in ['stock', 'sellPrice', 'customerPrice', 'buyPrice', 'name', 'barcode']:
                 if field in up and up[field] is not None:
                     if target.get(field) != up[field]:
                         target[field] = up[field]
