@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#4F46E5">
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>{% block title %}银豹库存管理{% endblock %}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
@@ -110,7 +110,7 @@
         }
 
         /* Mobile Bottom Nav */
-        .mobile-nav {
+.mobile-nav {
             display: none;
             position: fixed;
             bottom: 0;
@@ -120,7 +120,9 @@
             backdrop-filter: blur(10px);
             border-top: 1px solid rgba(0,0,0,0.05);
             padding: 8px 0;
-            padding-bottom: env(safe-area-inset-bottom, 8px);
+            padding-bottom: env(safe-area-inset-bottom, 12px) !important;
+            height: calc(65px + env(safe-area-inset-bottom, 0px)) !important;
+            box-sizing: border-box !important;
             z-index: 1030;
             justify-content: space-around;
         }
@@ -147,11 +149,11 @@
                 display: none;
             }
             .mobile-nav {
-                display: flex;
+                display: flex !important;
             }
             main {
                 margin-left: 0 !important;
-                padding-bottom: 80px !important;
+                padding-bottom: 95px !important;
             }
         }
     </style>
