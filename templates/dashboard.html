@@ -6,7 +6,7 @@
 <style>
     .stat-card-mini {
         border: none;
-        border-radius: 16px; /* 统一为 16px */
+        border-radius: 16px;
         background: #fff;
         padding: 1.25rem;
         box-shadow: 0 1px 3px rgba(0,0,0,0.05);
@@ -19,19 +19,8 @@
         transition: transform 0.2s, box-shadow 0.2s;
     }
     .stat-card-mini:active { transform: scale(0.98); }
-    
     .stat-label { color: #6B7280; font-size: 0.8rem; margin-bottom: 6px; }
-    /* 保持 stat-value 容器高度稳定 */
-    .stat-value { 
-        font-size: 1.5rem; 
-        font-weight: 700; 
-        color: #111827; 
-        line-height: 1.2; 
-        min-height: 1.8rem; 
-        display: flex; 
-        align-items: center; 
-        justify-content: center; 
-    }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: #111827; line-height: 1.2; min-height: 1.8rem; display: flex; align-items: center; justify-content: center; }
     
     .action-btn-card {
         border: none;
@@ -43,39 +32,33 @@
         transition: transform 0.2s;
         display: block;
         height: 100%;
+        position: relative;
+        z-index: 10;
     }
-    .action-btn-card:active { transform: scale(0.98); }
+    .action-btn-card:active { transform: scale(0.96); opacity: 0.9; }
     .action-btn-card i { font-size: 2rem; margin-bottom: 8px; display: block; }
     .action-btn-card .label { font-weight: 600; font-size: 1.1rem; }
     
-    /* 屏蔽状态下的小星号样式：放在 span 中以保持父级高度 */
-    .mask-text { font-size: 0.9rem; letter-spacing: 1px; color: #9CA3AF; font-family: monospace; font-weight: normal; }
-    
-    .refresh-overlay {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        z-index: 10;
-    }
-    
-    /* 对齐调整：确保 vr 垂直对齐 */
-    .vr { height: 2rem; align-self: center; }
+    .mask-text { font-size: 0.9rem; letter-spacing: 1px; color: #9CA3AF; font-family: monospace; }
+    .refresh-btn { position: absolute; top: 10px; right: 10px; z-index: 20; color: #9CA3AF; opacity: 0.6; }
+    .refresh-btn:hover { opacity: 1; }
+    .vr { height: 2rem; align-self: center; background-color: #e5e7eb; width: 1px; opacity: 1; }
 </style>
 {% endblock %}
 
 {% block content %}
 <!-- 消息提示 -->
 {% if messages %}
-    <div class="row g-2 mb-4">
-        <div class="col-12">
-            {% for message in messages %}
-            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm rounded-3 mb-4 mb-2" role="alert" >
-                <i class="bi bi-info-circle-fill me-2"></i>{{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-            {% endfor %}
+<div class="row g-2 mb-4">
+    <div class="col-12">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm rounded-3 mb-2" role="alert">
+            <i class="bi bi-info-circle-fill me-2"></i>{{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
+        {% endfor %}
     </div>
+</div>
 {% endif %}
 
 <!-- 顶层统计 -->
@@ -88,7 +71,7 @@
                     <div class="stat-label">店铺</div>
                     <div class="stat-value">{{ stores|length }}</div>
                 </div>
-                <div class="vr mx-2 opacity-10"></div>
+                <div class="vr mx-1"></div>
                 <div class="text-center">
                     <div class="stat-label">店员</div>
                     <div class="stat-value">{{ clerk_count }}</div>
@@ -97,19 +80,18 @@
         </div>
     </div>
 
-    <!-- 2. 今日营业汇总 (统一为 a 标签并修正对齐) -->
+    <!-- 2. 今日营业汇总 -->
     <div class="col-6 col-md-3">
-        <a href="javascript:void(0)" class="stat-card-mini text-decoration-none" onclick="toggleSales()">
-            <div class="refresh-overlay">
-                <form method="post" onsubmit="var b=this.querySelector('button');b.innerHTML='<span class=\'spinner-border spinner-border-sm\'></span>';b.disabled=true;">
+        <div class="stat-card-mini" style="cursor: pointer;" onclick="toggleSales()">
+            <div class="refresh-btn">
+                <form method="post" action="" onsubmit="var b=this.querySelector('button');b.disabled=true;">
                     {% csrf_token %}
                     <input type="hidden" name="refresh_sales" value="1">
-                    <button type="submit" class="btn btn-link p-0 text-muted opacity-50" title="刷新数据" onclick="event.stopPropagation()">
+                    <button type="submit" class="btn btn-link p-0 text-muted" onclick="event.stopPropagation()">
                         <i class="bi bi-arrow-clockwise"></i>
                     </button>
                 </form>
             </div>
-
             <div class="d-flex justify-content-around align-items-center h-100">
                 <div class="text-center">
                     <div class="stat-label">今日营业</div>
@@ -122,7 +104,7 @@
                         {% endif %}
                     </div>
                 </div>
-                <div class="vr mx-2 opacity-10"></div>
+                <div class="vr mx-1"></div>
                 <div class="text-center">
                     <div class="stat-label">订单</div>
                     <div class="stat-value">
@@ -135,10 +117,10 @@
                     </div>
                 </div>
             </div>
-        </a>
+        </div>
     </div>
 
-    <!-- 3. 今日进货与待审核 (蓝色) -->
+    <!-- 3. 今日进货 -->
     <div class="col-6 col-md-3">
         <a href="{% url 'admin_correction_list' %}?tab=purchase" class="stat-card-mini text-decoration-none">
             <div class="d-flex justify-content-around align-items-center h-100">
@@ -146,7 +128,7 @@
                     <div class="stat-label">今日进货</div>
                     <div class="stat-value">{{ order_today }}</div>
                 </div>
-                <div class="vr mx-2 opacity-10"></div>
+                <div class="vr mx-1"></div>
                 <div class="text-center">
                     <div class="stat-label">待审核</div>
                     <div class="stat-value text-primary">{{ pending_purchase_count }}</div>
@@ -155,7 +137,7 @@
         </a>
     </div>
 
-    <!-- 4. 今日校正与待审核 (橙色) -->
+    <!-- 4. 今日校正 -->
     <div class="col-6 col-md-3">
         <a href="{% url 'admin_correction_list' %}" class="stat-card-mini text-decoration-none">
             <div class="d-flex justify-content-around align-items-center h-100">
@@ -163,7 +145,7 @@
                     <div class="stat-label">今日校正</div>
                     <div class="stat-value">{{ correction_today }}</div>
                 </div>
-                <div class="vr mx-2 opacity-10"></div>
+                <div class="vr mx-1"></div>
                 <div class="text-center">
                     <div class="stat-label">待审核</div>
                     <div class="stat-value text-warning">{{ pending_count }}</div>
@@ -179,44 +161,32 @@
         <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
                 <h6 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2 text-warning"></i>未收货调货单</h6>
-                {% if transfer_updated_at %}
-                <div class="text-muted" style="font-size: 0.6rem; margin-left: 28px;">{{ transfer_updated_at }} 查询</div>
-                {% endif %}
+                {% if transfer_updated_at %}<div class="text-muted" style="font-size: 0.6rem; margin-left: 28px;">{{ transfer_updated_at }} 查询</div>{% endif %}
             </div>
             <div class="d-flex gap-2">
-                <form method="post" class="d-inline" onsubmit="var b=this.querySelector('button');var h=document.createElement('input');h.type='hidden';h.name='check_transfers';h.value='1';this.appendChild(h);b.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span>查询中...';b.disabled=true;">
+                <form method="post" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" name="check_transfers" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-                        <i class="bi bi-search me-1"></i>查询
-                    </button>
+                    <button type="submit" name="check_transfers" value="1" class="btn btn-outline-primary btn-sm rounded-pill px-3">查询</button>
                 </form>
-                <form method="post" class="d-inline" onsubmit="if(!confirm('确定要推送未收货提醒通知吗？'))return false;var b=this.querySelector('button');var h=document.createElement('input');h.type='hidden';h.name='notify_transfers';h.value='1';this.appendChild(h);b.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span>推送中...';b.disabled=true;">
+                <form method="post" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" name="notify_transfers" class="btn btn-outline-warning btn-sm rounded-pill px-3">
-                        <i class="bi bi-bell me-1"></i>推送
-                    </button>
+                    <button type="submit" name="notify_transfers" value="1" class="btn btn-outline-warning btn-sm rounded-pill px-3">推送</button>
                 </form>
             </div>
         </div>
-        {% if transfer_results is not None %}
-            {% if transfer_results %}
+        {% if transfer_results %}
             <div class="d-flex flex-wrap gap-2 mt-2">
                 {% for r in transfer_results %}
-                <div class="stat-card-mini" style="flex: 0 0 auto; min-width: 100px; padding: 0.75rem 1rem; border-left: 3px solid #f59e0b;">
-                    <div class="stat-label">{{ r.store_name }}</div>
-                    <div class="stat-value text-warning">{{ r.count }} <span style="font-size: 0.75rem; font-weight: 400; color: #6B7280;">单</span></div>
+                <div class="bg-light rounded-3 p-2 text-center" style="min-width: 80px;">
+                    <div class="small text-muted" style="font-size: 0.7rem;">{{ r.store_name }}</div>
+                    <div class="fw-bold text-warning">{{ r.count }} 单</div>
                 </div>
                 {% endfor %}
             </div>
-            {% else %}
-            <div class="text-center py-2 text-success small">
-                <i class="bi bi-check-circle me-1"></i>近3天所有门店调货单均已确认收货
-            </div>
-            {% endif %}
+        {% elif transfer_results is not None %}
+            <div class="text-center py-2 text-success small"><i class="bi bi-check-circle me-1"></i>所有门店调货单已确认收货</div>
         {% else %}
-        <div class="text-center py-2 text-muted small">
-            点击「查询」查看近3天未确认收货的调货单
-        </div>
+            <div class="text-center py-2 text-muted small">点击「查询」查看状态</div>
         {% endif %}
     </div>
 </div>
@@ -224,7 +194,7 @@
 <!-- 核心入口 -->
 <div class="row g-3">
     <div class="col-6">
-        <a href="/admin/" class="action-btn-card" style="background: linear-gradient(135deg, #1F2937 0%, #374151 100%);">
+        <a href="{% url 'admin:index' %}" class="action-btn-card" style="background: linear-gradient(135deg, #1F2937 0%, #374151 100%);">
             <i class="bi bi-shield-lock-fill"></i>
             <div class="label">管理后台</div>
         </a>
@@ -236,32 +206,16 @@
         </a>
     </div>
 </div>
-
-<!-- 底部留白给移动端 -->
-<div class="py-4"></div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 function toggleSales() {
-    const sVal = document.getElementById('salesVal');
-    const sMask = document.getElementById('salesMask');
-    const oVal = document.getElementById('orderVal');
-    const oMask = document.getElementById('orderMask');
-    
-    if (!sVal) return;
-    
-    if (sVal.classList.contains('d-none')) {
-        sVal.classList.remove('d-none');
-        sMask.classList.add('d-none');
-        oVal.classList.remove('d-none');
-        oMask.classList.add('d-none');
-    } else {
-        sVal.classList.add('d-none');
-        sMask.classList.remove('d-none');
-        oVal.classList.add('d-none');
-        oMask.classList.remove('d-none');
-    }
+    const ids = ['salesVal', 'salesMask', 'orderVal', 'orderMask'];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('d-none');
+    });
 }
 </script>
 {% endblock %}

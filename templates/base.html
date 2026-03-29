@@ -4,12 +4,9 @@
 <html lang="zh-CN">
 <head>
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}?v=1.1">
-    
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    
     <meta name="theme-color" content="#4F46E5">
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>{% block title %}银豹库存管理{% endblock %}</title>
@@ -34,83 +31,22 @@
             background: linear-gradient(180deg, #1F2937 0%, #111827 100%);
             box-shadow: 4px 0 6px -1px rgba(0, 0, 0, 0.1);
         }
-        .sidebar .nav-link {
-            color: #9CA3AF;
-            padding: 12px 20px;
-            border-radius: 8px;
-            margin: 4px 12px;
-            transition: all 0.2s;
-        }
-        .sidebar .nav-link:hover, .sidebar .nav-link.active {
-            background-color: rgba(79, 70, 229, 0.2);
-            color: #fff;
-        }
-        .sidebar .nav-link i {
-            margin-right: 10px;
-        }
-        .card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        }
-        .stat-card {
-            background: linear-gradient(135deg, var(--primary) 0%, #6366F1 100%);
-            color: white;
-        }
-        .stat-card.success {
-            background: linear-gradient(135deg, var(--success) 0%, #34D399 100%);
-        }
-        .stat-card.warning {
-            background: linear-gradient(135deg, var(--warning) 0%, #FBBF24 100%);
-        }
-        .btn-primary {
-            background-color: var(--primary);
-            border-color: var(--primary);
-        }
-        .btn-primary:hover {
-            background-color: #4338CA;
-            border-color: #4338CA;
-        }
-        .table {
-            border-radius: 8px;
-            overflow: hidden;
-        }
-        .table thead {
-            background-color: #F9FAFB;
-        }
-        .badge-low-stock {
-            background-color: var(--danger);
-            color: white;
-        }
-        .badge-ok {
-            background-color: var(--success);
-            color: white;
-        }
-        .navbar {
-            background-color: white;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-        .cache-indicator {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            margin-right: 6px;
-        }
-        .cache-indicator.active {
-            background-color: var(--success);
-        }
-        .cache-indicator.inactive {
-            background-color: var(--danger);
+        .sidebar .nav-link { color: #9CA3AF; padding: 12px 20px; border-radius: 8px; margin: 4px 12px; transition: all 0.2s; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background-color: rgba(79, 70, 229, 0.2); color: #fff; }
+        .sidebar .nav-link i { margin-right: 10px; }
+        
+        .card { border: none; border-radius: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); transition: transform 0.2s, box-shadow 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+        
+        .admin-page-header {
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-height: 40px;
         }
 
-        /* Mobile Bottom Nav */
-.mobile-nav {
+        .mobile-nav {
             display: none;
             position: fixed;
             bottom: 0;
@@ -126,35 +62,16 @@
             z-index: 1030;
             justify-content: space-around;
         }
-        .mobile-nav a {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            color: #9CA3AF;
-            text-decoration: none;
-            font-size: 11px;
-            flex: 1;
-        }
-        .mobile-nav a.active {
-            color: var(--primary);
-            font-weight: 600;
-        }
-        .mobile-nav i {
-            font-size: 22px;
-            margin-bottom: 1px;
-        }
+        .mobile-nav a { display: flex; flex-direction: column; align-items: center; color: #9CA3AF; text-decoration: none; font-size: 11px; flex: 1; }
+        .mobile-nav a.active { color: var(--primary); font-weight: 600; }
+        .mobile-nav i { font-size: 22px; margin-bottom: 1px; }
 
         @media (max-width: 768px) {
-            .sidebar {
-                display: none;
-            }
-            .mobile-nav {
-                display: flex !important;
-            }
-            main {
-                margin-left: 0 !important;
-                padding-bottom: 95px !important;
-            }
+            .sidebar { display: none; }
+            .mobile-nav { display: flex !important; }
+            .hide-mobile { display: none !important; }
+            .admin-page-header { margin-bottom: 1rem !important; }
+            main { margin-left: 0 !important; padding-bottom: 95px !important; padding-top: 1rem !important; }
         }
     </style>
     {% block extra_css %}{% endblock %}
@@ -163,93 +80,37 @@
     {% if user.is_authenticated %}
     <div class="container-fluid">
         <div class="row">
-            <!-- Sidebar -->
             <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse show">
                 <div class="position-sticky pt-3">
                     <div class="text-center mb-4">
-                        <h4 class="text-white">
-                            <i class="bi bi-box-seam"></i> 银豹库存
-                        </h4>
+                        <h4 class="text-white"><i class="bi bi-box-seam"></i> 银豹库存</h4>
                         <p class="text-muted small">Pospal Manager</p>
                     </div>
                     <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
-                                <i class="bi bi-speedometer2"></i> 仪表盘
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.resolver_match.url_name == 'inventory_alert' %}active{% endif %}" href="{% url 'inventory_alert' %}">
-                                <i class="bi bi-exclamation-triangle"></i> 库存预警
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.resolver_match.url_name == 'inventory_distribution' %}active{% endif %}" href="{% url 'inventory_distribution' %}">
-                                <i class="bi bi-geo-alt"></i> 库存分布
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.resolver_match.url_name == 'inventory_cache' %}active{% endif %}" href="{% url 'inventory_cache' %}">
-                                <i class="bi bi-database"></i> 库存缓存
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.resolver_match.url_name == 'admin_correction_list' %}active{% endif %}" href="{% url 'admin_correction_list' %}">
-                                <i class="bi bi-pencil-square"></i> 库存审核
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{% url 'admin:index' %}" target="_blank">
-                                <i class="bi bi-gear"></i> 管理后台
-                            </a>
-                        </li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'inventory_alert' %}active{% endif %}" href="{% url 'inventory_alert' %}"><i class="bi bi-exclamation-triangle"></i> 库存预警</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'inventory_distribution' %}active{% endif %}" href="{% url 'inventory_distribution' %}"><i class="bi bi-geo-alt"></i> 库存分布</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'inventory_cache' %}active{% endif %}" href="{% url 'inventory_cache' %}"><i class="bi bi-database"></i> 库存缓存</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'admin_correction_list' %}active{% endif %}" href="{% url 'admin_correction_list' %}"><i class="bi bi-pencil-square"></i> 库存审核</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}" target="_blank"><i class="bi bi-gear"></i> 管理后台</a></li>
                     </ul>
-                    <div class="mt-4 px-3">
-                        <div class="d-flex align-items-center text-muted small">
-                            <i class="bi bi-person-circle me-2"></i>
-                            {{ user.username }}
-                        </div>
-                        <a href="{% url 'logout' %}" class="btn btn-outline-light btn-sm w-100 mt-2">
-                            <i class="bi bi-box-arrow-right"></i> 退出登录
-                        </a>
-                    </div>
                 </div>
             </nav>
-
-            <!-- Main content -->
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
                 {% block content %}{% endblock %}
             </main>
         </div>
     </div>
-
-    <!-- Mobile Navigation -->
     <div class="mobile-nav">
-        <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
-            <i class="bi {% if request.resolver_match.url_name == 'dashboard' %}bi-house-door-fill{% else %}bi-house-door{% endif %}"></i>
-            <span>总览</span>
-        </a>
-        <a href="{% url 'inventory_alert' %}" class="{% if request.resolver_match.url_name == 'inventory_alert' %}active{% endif %}">
-            <i class="bi {% if request.resolver_match.url_name == 'inventory_alert' %}bi-bell-fill{% else %}bi-bell{% endif %}"></i>
-            <span>预警</span>
-        </a>
-        <a href="{% url 'inventory_distribution' %}" class="{% if request.resolver_match.url_name == 'inventory_distribution' %}active{% endif %}">
-            <i class="bi {% if request.resolver_match.url_name == 'inventory_distribution' %}bi-geo-alt-fill{% else %}bi-geo-alt{% endif %}"></i>
-            <span>分布</span>
-        </a>
-        <a href="{% url 'inventory_cache' %}" class="{% if request.resolver_match.url_name == 'inventory_cache' %}active{% endif %}">
-            <i class="bi {% if request.resolver_match.url_name == 'inventory_cache' %}bi-database-fill{% else %}bi-database{% endif %}"></i>
-            <span>缓存</span>
-        </a>
-        <a href="{% url 'admin_correction_list' %}" class="{% if request.resolver_match.url_name == 'admin_correction_list' %}active{% endif %}">
-            <i class="bi {% if request.resolver_match.url_name == 'admin_correction_list' %}bi-pencil-square{% else %}bi-pencil{% endif %}"></i>
-            <span>审核</span>
-        </a>
+        <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><i class="bi {% if request.resolver_match.url_name == 'dashboard' %}bi-house-door-fill{% else %}bi-house-door{% endif %}"></i><span>总览</span></a>
+        <a href="{% url 'inventory_alert' %}" class="{% if request.resolver_match.url_name == 'inventory_alert' %}active{% endif %}"><i class="bi {% if request.resolver_match.url_name == 'inventory_alert' %}bi-bell-fill{% else %}bi-bell{% endif %}"></i><span>预警</span></a>
+        <a href="{% url 'inventory_distribution' %}" class="{% if request.resolver_match.url_name == 'inventory_distribution' %}active{% endif %}"><i class="bi {% if request.resolver_match.url_name == 'inventory_distribution' %}bi-geo-alt-fill{% else %}bi-geo-alt{% endif %}"></i><span>分布</span></a>
+        <a href="{% url 'inventory_cache' %}" class="{% if request.resolver_match.url_name == 'inventory_cache' %}active{% endif %}"><i class="bi {% if request.resolver_match.url_name == 'inventory_cache' %}bi-database-fill{% else %}bi-database{% endif %}"></i><span>缓存</span></a>
+        <a href="{% url 'admin_correction_list' %}" class="{% if request.resolver_match.url_name == 'admin_correction_list' %}active{% endif %}"><i class="bi {% if request.resolver_match.url_name == 'admin_correction_list' %}bi-pencil-square{% else %}bi-pencil{% endif %}"></i><span>审核</span></a>
     </div>
     {% else %}
     {% block auth_content %}{% endblock %}
     {% endif %}
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     {% block extra_js %}{% endblock %}
 </body>
