@@ -5,6 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>店员登录 - 时令通讯进货单</title>
+    <link rel='manifest' href='{% static manifest.json %}'>
+    <meta name='mobile-web-app-capable' content='yes'>
+    <meta name='apple-mobile-web-app-capable' content='yes'>
+    <meta name='apple-mobile-web-app-title' content='时令通讯'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover'>
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}?v=1.1">
     
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,7 +59,7 @@
                     <div class="alert alert-{{ message.tags }}">{{ message }}</div>
                 {% endfor %}
             {% endif %}
-            <form method="post">
+            <form method="post" action="{% url 'clerk_login' %}">
                 {% csrf_token %}
                 <div class="mb-3">
                     <label class="form-label">工号</label>

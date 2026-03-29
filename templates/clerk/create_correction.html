@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#4F46E5">
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>库存校正 - 时令通讯</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
@@ -231,7 +231,7 @@
                         <div class="search-container mb-4">
                             <div class="search-box">
                                 <i class="bi bi-search"></i>
-                                <input type="text" id="correction-search" class="form-control" placeholder="输入条码或商品名称搜索..." autocomplete="off">
+                                <input type="text" id="product-search" class="form-control" placeholder="输入条码或商品名称搜索..." autocomplete="off">
                             </div>
                             <div id="search-results"></div>
                         </div>
@@ -346,7 +346,7 @@
         let correctionItems = [];
         let searchTimeout = null;
         let currentSearchController = null;
-        const searchInput = document.getElementById('correction-search');
+        const searchInput = document.getElementById('product-search');
         const searchResults = document.getElementById('search-results');
         const backdrop = document.getElementById('search-backdrop');
         const listContainer = document.getElementById('correction-items-list');
@@ -354,9 +354,6 @@
         const footer = document.getElementById('correction-footer');
         const mobBar = document.getElementById('mobile-action-bar');
 
-        function confirmLogout() {
-            if (confirm('确定要退出登录吗？')) window.location.href = "{% url 'clerk_logout' %}";
-        }
 
         searchInput.addEventListener('input', function() {
             const kw = this.value.trim();
@@ -581,5 +578,6 @@
             });
         }
     </script>
+{% include 'clerk/includes/logout_modal.html' %}
 </body>
 </html>

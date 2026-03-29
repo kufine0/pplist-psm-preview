@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#4F46E5">
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>创建进货单 - 时令通讯</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
@@ -761,16 +761,11 @@
         document.querySelector('main').prepend(alertDiv);
     }
 
-        function confirmLogout() {
-            if (confirm('确定要退出登录吗？')) {
-                window.location.href = "{% url 'clerk_logout' %}";
-            }
-        }
 
-    let searchTimeout = null;
-    let currentSearchController = null;
     let itemIndex = 0;
     const searchInput = document.getElementById('product-search');
+    let searchTimeout = null;
+    let currentSearchController = null;
     const searchResults = document.getElementById('search-results');
     const searchBackdrop = document.getElementById('search-backdrop');
     
@@ -811,6 +806,7 @@
     }
 
     function searchProducts(keyword) {
+        console.log("Searching for: " + keyword);
         if (currentSearchController) currentSearchController.abort();
         if (!keyword) return;
 
@@ -1054,5 +1050,6 @@
         return true;
     }
 </script>
+{% include 'clerk/includes/logout_modal.html' %}
 </body>
 </html>
