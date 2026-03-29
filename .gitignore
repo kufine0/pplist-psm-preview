@@ -9,3 +9,5 @@ media/
 staticfiles/
 .DS_Store
 
+psm/
+inventory_cache.json

@@ -215,3 +215,10 @@ LOGGING = {
         },
     },
 }
+
+# PSM Cache settings
+PSM_CACHE_DIR = BASE_DIR / 'psm'
+# Ensure directory exists
+if not PSM_CACHE_DIR.exists():
+    PSM_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+PSM_CACHE_FILE = os.environ.get('PSM_CACHE_FILE', str(PSM_CACHE_DIR / 'inventory_cache.json'))

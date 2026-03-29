@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 # 配置常量
 BASE_URL = "https://area47-win.pospal.cn:443"
 INVENTORY_CACHE_TTL = 43200  # 12小时
-PSM_CACHE_FILE = '/home/kufine/workspace/psm/inventory_cache.json'
+from django.conf import settings
+PSM_CACHE_FILE = settings.PSM_CACHE_FILE
 GLOBAL_DAILY_LIMIT = 300
 CLERK_DAILY_LIMIT = 50
 
