@@ -29,6 +29,7 @@ urlpatterns = [
     path('clerk/ajax/search-products/', views.clerk_search_products, name='clerk_search_products'),
     path('clerk/ajax/search-barcode/', views.clerk_search_by_barcode, name='clerk_search_by_barcode'),
     path('clerk/ajax/live-stock/', views.clerk_get_live_stock, name='clerk_get_live_stock'),
+    path('clerk/ajax/live-stock-compat/', views.clerk_get_live_stock, name='clerk_ajax_get_stock'),
     path('clerk/ajax/submit-correction/', views.clerk_submit_correction, name='clerk_submit_correction'),
     path('clerk/correction/history/', views.clerk_correction_history, name='clerk_correction_history'),
     path('clerk/inventory/distribution/', views.clerk_inventory_distribution, name='clerk_inventory_distribution'),

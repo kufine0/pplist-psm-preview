@@ -1,0 +1,99 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>{% block title %}店员端 - 时令通讯{% endblock %}</title>
+    
+    <!-- PWA & Mobile Optimization -->
+    <link rel='manifest' href='{% static "manifest.json" %}'>
+    <meta name='mobile-web-app-capable' content='yes'>
+    <meta name='apple-mobile-web-app-capable' content='yes'>
+    <meta name='apple-mobile-web-app-title' content='时令通讯'>
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}?v=1.1">
+    <meta name="theme-color" content="#4F46E5">
+
+    <!-- Styles -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        :root { --primary: #4F46E5; --bg-light: #F9FAFB; }
+        body { background-color: var(--bg-light); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; }
+        
+        /* Fixed Sidebar (PC) */
+        .sidebar { background: #1F2937; min-height: 100vh; color: white; position: fixed; width: 240px; z-index: 100; }
+        .sidebar .nav-link { color: #9CA3AF; padding: 12px 20px; border-radius: 10px; margin: 4px 12px; display: flex; align-items: center; text-decoration: none; }
+        .sidebar .nav-link.active { color: white; background: var(--primary); }
+
+        /* Unified Main Container */
+        main {
+            min-height: auto !important;
+            padding-bottom: 150px !important;
+            margin-bottom: 0 !important;
+            box-sizing: border-box;
+        }
+
+        @media (min-width: 1025px) { 
+            main { margin-left: 240px; } 
+        }
+        @media (max-width: 1024px) { 
+            .sidebar { display: none; } 
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header class="mobile-header">
+        {% block mobile_header %}
+        <div class="fw-bold fs-5">时令通讯</div>
+        <div class="badge bg-white text-primary rounded-pill px-3">{{ store.name }}</div>
+        {% endblock %}
+    </header>
+
+    <div class="container-fluid p-0">
+        <div class="row g-0">
+            <nav class="sidebar">
+                <div class="pt-4 text-center mb-5">
+                    <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px;">
+                        <i class="bi bi-shop-window fs-2"></i>
+                    </div>
+                    <h5 class="text-white fw-bold mb-1">店员工作台</h5>
+                    <p class="text-secondary small">{{ store.name }}</p>
+                </div>
+                <ul class="nav flex-column px-2">
+                    <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'clerk_dashboard' %}active{% endif %}" href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door me-2"></i> 工作台</a></li>
+                    <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'clerk_create_purchase' %}active{% endif %}" href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus me-2"></i> 进货单录入</a></li>
+                    <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'clerk_create_correction' %}active{% endif %}" href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square me-2"></i> 库存校正</a></li>
+                    <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'clerk_inventory_distribution' %}active{% endif %}" href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt me-2"></i> 库存分布</a></li>
+                    <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'clerk_correction_history' %}active{% endif %}" href="{% url 'clerk_correction_history' %}"><i class="bi bi-clock-history me-2"></i> 校正历史</a></li>
+                </ul>
+                <div class="position-absolute bottom-0 w-100 p-3">
+                    <a href="javascript:void(0)" onclick="confirmLogout()" class="btn btn-outline-secondary text-white border-secondary w-100 rounded-3">
+                        <i class="bi bi-box-arrow-right me-2"></i> 退出登录
+                    </a>
+                </div>
+            </nav>
+
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+                {% block clerk_content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <nav class="mobile-nav">
+        <a href="{% url 'clerk_dashboard' %}" class="{% if request.resolver_match.url_name == 'clerk_dashboard' %}active{% endif %}"><i class="bi bi-house-door"></i><span>工作台</span></a>
+        <a href="{% url 'clerk_create_purchase' %}" class="{% if request.resolver_match.url_name == 'clerk_create_purchase' %}active{% endif %}"><i class="bi bi-cart-plus"></i><span>进货单</span></a>
+        <a href="{% url 'clerk_create_correction' %}" class="{% if request.resolver_match.url_name == 'clerk_create_correction' %}active{% endif %}"><i class="bi bi-pencil-square"></i><span>库存校正</span></a>
+        <a href="{% url 'clerk_inventory_distribution' %}" class="{% if request.resolver_match.url_name == 'clerk_inventory_distribution' %}active{% endif %}"><i class="bi bi-geo-alt"></i><span>库存分布</span></a>
+        <a href="javascript:void(0)" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i><span>退出</span></a>
+    </nav>
+
+    {% include 'clerk/includes/logout_modal.html' %}
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

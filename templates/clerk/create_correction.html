@@ -1,558 +1,238 @@
+{% extends "clerk/base_clerk.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <link rel="apple-touch-icon" sizes="180x180" href="{% static "apple-touch-icon.png" %}?v=1.1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="#4F46E5">
 
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>库存校正 - 时令通讯</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <style>
-        :root {
-            --primary: #4F46E5;
-            --primary-hover: #4338CA;
-            --secondary: #6B7280;
-            --success: #10B981;
-            --warning: #F59E0B;
-            --bg-light: #F9FAFB;
-        }
-        body {
-            background-color: var(--bg-light);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            color: #111827;
-        }
-        /* Sidebar Styles (PC) */
-        .sidebar {
-            background: #1F2937;
-            min-height: 100vh;
-            color: white;
-            box-shadow: 4px 0 10px rgba(0,0,0,0.05);
-            z-index: 100;
-        }
-        .nav-link {
-            color: #9CA3AF;
-            padding: 12px 20px;
-            border-radius: 10px;
-            margin: 4px 12px;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-        }
-        .nav-link:hover { color: white; background: rgba(255,255,255,0.05); }
-        .nav-link.active { color: white; background: var(--primary); }
-        
-        /* Card Styles */
-        .card { border-radius: 16px; border: none; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+{% block title %}库存校正 - 时令通讯{% endblock %}
 
-        /* Search Enhancement */
-        .search-container { position: relative; z-index: 1050; }
-        .search-box .form-control {
-            border: 2px solid transparent;
-            background-color: #fff;
-            border-radius: 12px;
-            padding: 14px 16px 14px 44px;
-            font-size: 16px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-        }
-        .search-box .bi-search { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #6b7280; }
+{% block mobile_header %}
+<div class="fw-bold fs-5">库存校正</div>
+<div class="badge bg-white text-primary rounded-pill px-3">{{ store.name }}</div>
+{% endblock %}
 
-        /* Floating Search Results */
-        #search-results {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-            margin-top: 8px;
-            max-height: 350px;
-            overflow-y: auto;
-            display: none;
-            border: 1px solid #e5e7eb;
-        }
-        .search-result-item {
-            padding: 12px 16px;
-            border-bottom: 1px solid #f3f4f6;
-            cursor: pointer;
-        }
-        .search-result-item:hover { background-color: #f9fafb; }
+{% block extra_css %}
+<style>
+    .search-box { position: relative; z-index: 1050; margin-bottom: 20px; }
+    .search-results { color: #111827 !important; background: white !important;  position: absolute; top: 100%; left: 0; right: 0; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); display: none; z-index: 1200; max-height: 300px; overflow-y: auto; }
+    .search-item { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    .search-item:last-child { border-bottom: none; }
+    .search-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.1); display: none; z-index: 1045; }
+    
+    .correction-item { background: white; border-radius: 16px; padding: 16px; margin-bottom: 12px; border: 1px solid #eef2f7; }
+    .qty-input-group { display: flex; align-items: center; background: #f8fafc; border-radius: 30px; padding: 4px; width: 120px; }
+    .qty-btn { width: 32px; height: 32px; border-radius: 50%; border: none; background: white; display: flex; align-items: center; justify-content: center; color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .qty-val { flex: 1; text-align: center; font-weight: bold; border: none; background: transparent; width: 40px; }
+    
+    #mobile-action-bar { position: fixed; bottom: calc(65px + env(safe-area-inset-bottom, 0px)); z-index: 1050; left: 0; right: 0; background: white; padding: 12px 16px; box-shadow: 0 -4px 10px rgba(0,0,0,0.05); display: none; z-index: 1050; border-top: 1px solid #f1f5f9; }
+    @media (max-width: 768px) { #mobile-action-bar { display: block; } }
+</style>
+{% endblock %}
 
-        /* Correction Item Row */
-        .correction-item {
-            background: white;
-            border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 16px;
-            border: 1px solid #f3f4f6;
-            position: relative;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
-        .stock-compare {
-            background: #f8fafc;
-            padding: 12px 16px;
-            border-radius: 12px;
-            flex-grow: 1;
-            margin-right: 15px;
-        }
-        .old-stock { text-decoration: line-through; color: #94a3b8; font-size: 0.9rem; }
-        .new-stock-input {
-            width: 100px;
-            border: 2px solid #e2e8f0;
-            border-radius: 12px;
-            text-align: center;
-            font-weight: 800;
-            color: var(--primary);
-            font-size: 1.25rem;
-            padding: 8px;
-            transition: all 0.2s;
-        }
-        .new-stock-input:focus { border-color: var(--primary); outline: none; }
-
-        /* Mobile Layouts */
-        .mobile-nav a {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            color: #9CA3AF;
-            text-decoration: none;
-            font-size: 11px;
-            flex: 1;
-        }
-        .mobile-nav a.active { color: var(--primary); }
-        .mobile-nav i { font-size: 22px; margin-bottom: 2px; }
-
-        .mobile-action-bar {
-            display: none;
-            position: fixed;
-            bottom: calc(60px + env(safe-area-inset-bottom, 8px));
-            left: 12px;
-            right: 12px;
-            background: white;
-            border-radius: 16px;
-            padding: 12px 20px;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
-            z-index: 1020;
-            justify-content: space-between;
-            align-items: center;
-            border: 1px solid rgba(0,0,0,0.05);
-        }
-
-        @media (min-width: 769px) {
-            .sidebar { position: fixed; width: 240px; }
-            main { margin-left: 240px; }
-        }
-        @media (max-width: 768px) {
-            .sidebar { display: none; }
-            .mobile-action-bar { display: flex; }
-            main { padding-bottom: 160px !important; }
-        }
-    </style>
-</head>
-<body>
-    <div class="search-backdrop" id="search-backdrop" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 1040; display: none; backdrop-filter: blur(2px);"></div>
-
-    <div class="mobile-header">
-        <div class="fw-bold fs-5"><i class="bi bi-pencil-square me-1"></i> 库存校正</div>
-        <div class="badge bg-white text-primary rounded-pill px-3">{{ store.name }}</div>
+{% block clerk_content %}
+<div class="search-box">
+    <div class="input-group input-group-lg shadow-sm rounded-pill overflow-hidden">
+        <span class="input-group-text bg-white border-0"><i class="bi bi-search"></i></span>
+        <input type="text" id="product-search" class="form-control border-0 ps-0" placeholder="扫码或输入商品名称..." autofocus>
     </div>
+    <div id="search-results" class="search-results"></div>
+</div>
+<div id="search-backdrop" class="search-backdrop" onclick="hideResults()"></div>
 
-    <div class="container-fluid p-0">
-        <div class="row g-0">
-            <!-- Sidebar (PC) -->
-            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse show position-fixed h-100">
-                <div class="pt-4 text-center mb-5">
-                    <div class="bg-warning text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px;">
-                        <i class="bi bi-pencil-square fs-2"></i>
-                    </div>
-                    <h5 class="text-white fw-bold mb-1">库存校正</h5>
-                    <p class="text-secondary small">{{ store.name }}</p>
-                </div>
-                <ul class="nav flex-column px-2">
-                    <li class="nav-item"><a class="nav-link" href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door me-2"></i> 工作台</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus me-2"></i> 进货单录入</a></li>
-                    <li class="nav-item"><a class="nav-link active" href="{% url 'clerk_create_correction' %}"><i class="bi bi-pencil-square me-2"></i> 库存校正</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt me-2"></i> 库存分布</a></li>
-                </ul>
-                <div class="position-absolute bottom-0 w-100 p-3">
-                    <a href="javascript:void(0)" onclick="confirmLogout()" class="btn btn-outline-secondary text-white border-secondary w-100 rounded-3">
-                        <i class="bi bi-box-arrow-right me-2"></i> 退出登录
-                    </a>
-                </div>
-            </nav>
+<div id="correction-empty" class="text-center py-5 opacity-25">
+    <i class="bi bi-plus-circle" style="font-size: 60px;"></i>
+    <p class="mt-2">请搜索并添加需要校正的商品</p>
+</div>
 
-            <!-- Main Content -->
-            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
-                <!-- Messages -->
-                {% if messages %}
-                    {% for message in messages %}
-                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show rounded-3 shadow-sm border-0" role="alert">
-                            {% if message.tags == 'success' %}<i class="bi bi-check-circle-fill me-2"></i>
-                            {% elif message.tags == 'error' %}<i class="bi bi-exclamation-triangle-fill me-2"></i>
-                            {% endif %}
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    {% endfor %}
-                {% endif %}
+<div id="correction-items-list"></div>
 
-                <div class="row g-4">
-                    <!-- Left: Search & Form -->
-                    <div class="col-lg-7 col-xl-8">
-                        <div class="search-container mb-4">
-                            <div class="search-box">
-                                <i class="bi bi-search"></i>
-                                <input type="text" id="product-search" class="form-control" placeholder="输入条码或商品名称搜索..." autocomplete="off">
-                            </div>
-                            <div id="search-results"></div>
-                        </div>
+<div class="card border-0 shadow-sm rounded-4 mt-4 d-none d-md-block" id="correction-footer">
+    <div class="card-body">
+        <div class="mb-3">
+            <label class="form-label fw-bold">备注说明</label>
+            <textarea id="correction-remarks" class="form-control rounded-3" rows="2" placeholder="请输入校正原因..."></textarea>
+        </div>
+        <button class="btn btn-primary w-100 py-3 rounded-3 fw-bold" onclick="showConfirmModal()">确认提交校正</button>
+    </div>
+</div>
 
-                        <div id="correction-items-list">
-                            <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted" id="correction-empty">
-                                <i class="bi bi-search fs-1 mb-3 opacity-25"></i>
-                                <h5>准备开始校正</h5>
-                                <p class="small">搜索并添加需要修正库存的商品</p>
-                            </div>
-                        </div>
-
-                        <!-- Footer actions (PC) -->
-                        <div class="card border-0 shadow-sm rounded-4 mt-4 p-4 d-none d-md-block" id="correction-footer" style="display: none;">
-                            <div class="mb-3">
-                                <textarea id="correction-remarks" class="form-control border-0 bg-light rounded-3" rows="2" placeholder="填写校正原因（选填）"></textarea>
-                            </div>
-                            <button class="btn btn-primary btn-lg w-100 rounded-3 fw-bold" id="submit-btn" onclick="showConfirmModal()">
-                                <i class="bi bi-send-fill me-2"></i>提交校正申请
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- History Records -->
-                <div class="mt-4">
-                    <div class="card border-0 shadow-sm rounded-4">
-                        <div class="card-header bg-white py-3 border-0">
-                            <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>近期校正记录</h6>
-                        </div>
-                        <div class="card-body p-0">
-                            <div class="list-group list-group-flush">
-                                {% for c in correction_history %}
-                                <div class="list-group-item p-3 border-light">
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <span class="small text-muted">{{ c.created_at|date:"m-d H:i" }}</span>
-                                        <span class="badge {% if c.status == 'approved' %}bg-success-subtle text-success{% elif c.status == 'rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning{% endif %} rounded-pill">
-                                            {{ c.get_status_display }}
-                                        </span>
-                                    </div>
-                                    <div class="small fw-bold text-truncate">
-                                        {% for item in c.items|slice:":2" %}{{ item.name }}{% if not forloop.last %}、{% endif %}{% endfor %}
-                                        {% if c.items|length > 2 %}等{{ c.items|length }}件{% endif %}
-                                    </div>
-                                </div>
-                                {% empty %}
-                                <div class="p-5 text-center text-muted small">暂无记录</div>
-                                {% endfor %}
-                            </div>
-                            <div class="p-3">
-                                <a href="{% url 'clerk_correction_history' %}" class="btn btn-light btn-sm w-100 rounded-pill">查看全部历史</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
+<div id="mobile-action-bar">
+    <div class="row g-2 align-items-center">
+        <div class="col-8">
+            <input type="text" id="mobile-remarks" class="form-control form-control-sm rounded-pill" placeholder="填写备注...">
+        </div>
+        <div class="col-4 text-end">
+            <button class="btn btn-primary btn-sm w-100 rounded-pill" onclick="showConfirmModal()">提交</button>
         </div>
     </div>
+</div>
 
-    <!-- Mobile Action Bar -->
-    <div class="mobile-action-bar" id="mobile-action-bar" style="display: none;">
-        <div class="flex-grow-1 me-3">
-            <input type="text" id="mobile-remarks" class="form-control form-control-sm border-light bg-light rounded-pill" placeholder="备注 (选填)">
-        </div>
-        <button class="btn btn-primary rounded-pill px-4" id="mob-submit-btn" onclick="showConfirmModal()">提交</button>
-    </div>
-
-    <!-- 确认弹窗 -->
-    <div class="modal fade" id="confirmCorrectionModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0" style="border-radius: 20px; overflow: hidden;">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold">确认库存校正</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- 确认模态框 -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">确认校正申请</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-sm" id="confirm-correction-table">
+                        <thead><tr><th>商品</th><th class="text-end">校正为</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
                 </div>
-                <div class="modal-body">
-                    <p class="small text-muted mb-3">请核对校正明细，提交后将进入管理员审核流程。</p>
-                    <div class="table-responsive rounded-3 border mb-3" style="max-height: 300px;">
-                        <table class="table table-sm mb-0" id="confirm-correction-table">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-3 py-2 small">商品</th>
-                                    <th class="text-end pe-3 py-2 small">修正后库存</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                    <div id="confirm-correction-remarks-wrapper" class="mt-2">
-                        <p class="small text-muted mb-1">备注 <span id="confirm-correction-remarks" class="text-dark">-</span></p>
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold text-white" id="confirmSubmitBtn" onclick="submitCorrection()">确认提交</button>
-                </div>
+                <div id="confirm-remarks-view" class="small text-muted bg-light p-2 rounded-3 mt-2"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">取消</button>
+                <button type="button" id="confirmSubmitBtn" class="btn btn-primary rounded-pill px-4" onclick="submitCorrection()">确认提交</button>
             </div>
         </div>
     </div>
+</div>
+{% endblock %}
 
-    <!-- Mobile Nav -->
-    <div class="mobile-nav">
-        <a href="{% url 'clerk_dashboard' %}"><i class="bi bi-house-door"></i><span>工作台</span></a>
-        <a href="{% url 'clerk_create_purchase' %}"><i class="bi bi-cart-plus"></i><span>进货单</span></a>
-        <a href="{% url 'clerk_create_correction' %}" class="active"><i class="bi bi-pencil-square"></i><span>库存校正</span></a>
-        <a href="{% url 'clerk_inventory_distribution' %}"><i class="bi bi-geo-alt"></i><span>库存分布</span></a>
-        <a href="javascript:void(0)" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i><span>退出</span></a>
-    </div>
+{% block extra_js %}
+<script>
+    let correctionItems = [];
+    let searchTimeout = null;
+    let currentSearchController = null;
+    const searchInput = document.getElementById("product-search");
+    const searchResults = document.getElementById("search-results");
+    const backdrop = document.getElementById("search-backdrop");
+    const listContainer = document.getElementById("correction-items-list");
+    const emptyState = document.getElementById("correction-empty");
+    const footer = document.getElementById("correction-footer");
 
-    <script>
-        let correctionItems = [];
-        let searchTimeout = null;
-        let currentSearchController = null;
-        const searchInput = document.getElementById('product-search');
-        const searchResults = document.getElementById('search-results');
-        const backdrop = document.getElementById('search-backdrop');
-        const listContainer = document.getElementById('correction-items-list');
-        const emptyState = document.getElementById('correction-empty');
-        const footer = document.getElementById('correction-footer');
-        const mobBar = document.getElementById('mobile-action-bar');
+    searchInput.addEventListener("input", function() {
+        const kw = this.value.trim();
+        clearTimeout(searchTimeout);
+        if (kw.length < 1) { hideResults(); return; }
+        searchTimeout = setTimeout(() => search(kw), 300);
+    });
 
+    function showResults() { searchResults.style.display = "block"; backdrop.style.display = "block"; }
+    function hideResults() { searchResults.style.display = "none"; backdrop.style.display = "none"; }
 
-        searchInput.addEventListener('input', function() {
-            const kw = this.value.trim();
-            clearTimeout(searchTimeout);
-            
-            if (kw.length < 1) { 
-                hideResults(); 
-                if (currentSearchController) currentSearchController.abort();
-                return; 
-            }
-            
-            searchTimeout = setTimeout(() => {
-                search(kw);
-            }, 400);
-        });
-
-        backdrop.addEventListener('click', () => {
-            clearTimeout(searchTimeout);
-            hideResults();
-        });
-
-        function showResults() { searchResults.style.display = 'block'; backdrop.style.display = 'block'; }
-        function hideResults() { searchResults.style.display = 'none'; backdrop.style.display = 'none'; }
-
-        function search(keyword) {
-            if (currentSearchController) currentSearchController.abort();
-            if (!keyword) return;
-
-            currentSearchController = new AbortController();
-            searchResults.innerHTML = '<div class="p-4 text-center text-muted"><div class="spinner-border spinner-border-sm me-2"></div>搜索中...</div>';
-            showResults();
-
-            // 判断是否为13位纯数字条码 -> 调用精确API搜索
-            const isFullBarcode = /^\d{13}$/.test(keyword);
-
-            if (isFullBarcode) {
-                fetch(`/clerk/ajax/search-barcode/?barcode=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (keyword !== searchInput.value.trim()) return;
-                        if (data.error) {
-                            searchResults.innerHTML = `<div class="p-4 text-muted text-center">${data.error}</div>`;
-                            return;
-                        }
-                        const p = data.product;
-                        const sourceTag = p.source === 'api' 
-                            ? '<span class="badge bg-success ms-2" style="font-size:10px;">API实时</span>' 
-                            : (p.source === 'cache' ? '<span class="badge bg-info ms-2" style="font-size:10px;">缓存</span>' : '');
-                        
-                        searchResults.innerHTML = `
-                            <div class="search-result-item d-flex justify-content-between align-items-center" onclick="verifyAndAdd('${p.barcode}', '${p.name.replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${p.uid}')">
-                                <div class="overflow-hidden me-2">
-                                    <div class="fw-bold text-truncate">${p.name}${sourceTag}</div>
-                                    <div class="small text-muted font-monospace"><i class="bi bi-upc-scan me-1"></i>${p.barcode}</div>
-                                </div>
-                                <div class="text-end flex-shrink-0">
-                                    <span class="badge bg-light text-secondary rounded-pill fw-normal" style="font-size: 10px;">库存: ${p.stock || 0}</span>
-                                </div>
-                            </div>`;
-                    })
-                    .catch(err => {
-                        if (err.name === 'AbortError') return;
-                        searchResults.innerHTML = '<div class="p-4 text-center text-danger">搜索失败</div>';
-                    });
-            } else {
-                fetch(`/clerk/ajax/search-products/?keyword=${encodeURIComponent(keyword)}`, { signal: currentSearchController.signal })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (keyword !== searchInput.value.trim()) return;
-                        if (!data.products || data.products.length === 0) {
-                            searchResults.innerHTML = '<div class="p-4 text-center text-muted">未找到商品</div>';
-                            return;
-                        }
-                        searchResults.innerHTML = data.products.map(p => `
-                            <div class="search-result-item d-flex justify-content-between align-items-center" onclick="verifyAndAdd('${p.barcode}', '${p.name.replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${p.uid}')">
-                                <div class="overflow-hidden me-2">
-                                    <div class="fw-bold text-truncate">${p.name}</div>
-                                    <div class="small text-muted font-monospace"><i class="bi bi-upc-scan me-1"></i>${p.barcode}</div>
-                                </div>
-                                <div class="text-end flex-shrink-0">
-                                    <span class="badge bg-light text-secondary rounded-pill fw-normal" style="font-size: 10px;">缓存库存: ${p.stock}</span>
-                                </div>
-                            </div>
-                        `).join('');
-                    })
-                    .catch(err => {
-                        if (err.name === 'AbortError') return;
-                        searchResults.innerHTML = '<div class="p-4 text-center text-danger">搜索失败</div>';
-                    });
-            }
-        }
-
-        function verifyAndAdd(barcode, name, uid) {
-            clearTimeout(searchTimeout);
-            if (correctionItems.some(i => i.barcode === barcode)) { alert('已在列表中'); return; }
-            hideResults();
-            searchInput.value = '';
-            
-            const html = `
-                <div class="correction-item" id="item-${barcode}">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                        <div class="overflow-hidden">
-                            <div class="fw-bold text-truncate">${name}</div>
-                            <div class="small text-muted font-monospace">${barcode}</div>
-                        </div>
-                        <button class="btn btn-link text-danger p-0 border-0" onclick="removeItem('${barcode}')"><i class="bi bi-trash fs-5"></i></button>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="stock-compare" id="compare-${barcode}">
-                            <div class="spinner-border spinner-border-sm text-primary"></div>
-                            <span class="small text-muted ms-2">核对中...</span>
-                        </div>
-                        <div class="d-flex align-items-center">
-                            <span class="small text-muted me-2">改为:</span>
-                            <input type="number" class="new-stock-input" id="input-${barcode}" onchange="updateVal('${barcode}', this.value)" value="0">
-                        </div>
-                    </div>
-                </div>
-            `;
-            if (emptyState) emptyState.style.display = 'none';
-            footer.style.display = 'block';
-            mobBar.style.display = 'flex';
-            listContainer.insertAdjacentHTML('afterbegin', html);
-
-            fetch(`/clerk/ajax/live-stock/?barcode=${barcode}`)
-                .then(r => r.json())
-                .then(data => {
-                    const comp = document.getElementById(`compare-${barcode}`);
-                    const stock = data.stock || 0;
-                    
-                    let statusHtml = '';
-                    if (data.quota_exceeded) {
-                        statusHtml = `<span class="badge bg-warning-subtle text-warning ms-2" style="font-size: 10px;" title="今日实时核对配额已用完"><i class="bi bi-exclamation-triangle"></i> 缓存数据</span>`;
-                    } else {
-                        statusHtml = `<span class="badge bg-success-subtle text-success ms-2" style="font-size: 10px;"><i class="bi bi-cloud-check"></i> 实时同步</span>`;
-                    }
-
-                    comp.innerHTML = `
-                        <div class="d-flex flex-column">
-                            <div class="d-flex align-items-center">
-                                <span class="old-stock me-2">${stock}</span>
-                                <i class="bi bi-arrow-right text-primary me-2"></i>
-                                <span class="fw-bold text-dark fs-5" id="val-${barcode}">${stock}</span>
-                                ${statusHtml}
-                            </div>
-                            <div class="small text-muted mt-1" style="font-size: 11px;">银豹当前库存数值</div>
-                        </div>
-                    `;
-                    document.getElementById(`input-${barcode}`).value = stock;
-                    correctionItems.push({ barcode, name, uid, old_stock: stock, new_stock: stock });
-                })
-                .catch(err => {
-                    const comp = document.getElementById(`compare-${barcode}`);
-                    comp.innerHTML = `<span class="text-danger small"><i class="bi bi-x-circle"></i> 核对失败，请重试</span>`;
-                });
-        }
-
-        function updateVal(barcode, val) {
-            const item = correctionItems.find(i => i.barcode === barcode);
-            if (item) item.new_stock = parseInt(val) || 0;
-            const display = document.getElementById(`val-${barcode}`);
-            if (display) display.textContent = val;
-        }
-
-        function removeItem(barcode) {
-            correctionItems = correctionItems.filter(i => i.barcode !== barcode);
-            document.getElementById(`item-${barcode}`).remove();
-            if (correctionItems.length === 0) {
-                emptyState.style.display = 'block';
-                footer.style.display = 'none';
-                mobBar.style.display = 'none';
-            }
-        }
-
-        function showConfirmModal() {
-            if (correctionItems.length === 0) return;
-            
-            const tbody = document.querySelector('#confirm-correction-table tbody');
-            tbody.innerHTML = '';
-            
-            correctionItems.forEach(item => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td class="ps-3 py-2 small text-truncate" style="max-width: 180px;">${item.name}</td>
-                    <td class="text-end pe-3 py-2 fw-bold text-warning">${item.new_stock}</td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            const remarks = (window.innerWidth < 768) ? document.getElementById('mobile-remarks').value : document.getElementById('correction-remarks').value;
-            document.getElementById('confirm-correction-remarks').textContent = remarks || '-';
-
-            const modal = new bootstrap.Modal(document.getElementById('confirmCorrectionModal'));
-            modal.show();
-        }
-
-        function submitCorrection() {
-            const btn = document.getElementById('confirmSubmitBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>正在提交...';
-
-            const remarks = (window.innerWidth < 768) ? document.getElementById('mobile-remarks').value : document.getElementById('correction-remarks').value;
-            const formData = new URLSearchParams();
-            formData.append('items_json', JSON.stringify(correctionItems));
-            formData.append('remarks', remarks);
-
-            fetch('{% url "clerk_submit_correction" %}', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': '{{ csrf_token }}' },
-                body: formData
-            })
+    function search(keyword) {
+        if (currentSearchController) currentSearchController.abort();
+        currentSearchController = new AbortController();
+        const isFullBarcode = /^\d{13}$/.test(keyword);
+        const url = isFullBarcode ? "{% url 'clerk_search_by_barcode' %}" : "{% url 'clerk_search_products' %}";
+        
+        fetch(url + (isFullBarcode ? "?barcode=" : "?keyword=") + encodeURIComponent(keyword), { signal: currentSearchController.signal })
             .then(r => r.json())
             .then(data => {
-                if (data.status === 'success') {
-                    alert('已提交申请');
-                    location.reload();
-                } else {
-                    alert(data.error || '提交失败');
-                    btn.disabled = false;
-                    btn.innerHTML = '确认提交';
+                searchResults.innerHTML = "";
+                const items = isFullBarcode ? (data.product ? [data.product] : []) : data.products;
+                if (items.length > 0) {
+                    items.forEach(p => {
+                        const div = document.createElement("div");
+                        div.className = "search-item";
+                        const sourceTag = p.source === "api" ? "<span class=\"badge bg-info-subtle text-info ms-1\">实时</span>" : "";
+                        div.innerHTML = "<div><strong>" + p.name + "</strong>" + sourceTag + "</div><div class='text-muted small'>" + p.barcode + "</div>";
+                        div.onclick = () => { verifyAndAdd(p.barcode, p.name, p.uid); hideResults(); searchInput.value = ""; };
+                        searchResults.appendChild(div);
+                    });
+                    showResults();
                 }
             });
+    }
+
+    function verifyAndAdd(barcode, name, uid) {
+        if (correctionItems.find(i => i.barcode === barcode)) { alert("该商品已在列表中"); return; }
+        const item = { barcode, name, uid, newVal: 1, currentStock: "..." };
+        correctionItems.push(item);
+        renderList();
+        
+        fetch("{% url 'clerk_get_live_stock' %}?barcode=" + barcode)
+            .then(r => r.json())
+            .then(data => {
+                const stock = data.stock || 0;
+                item.currentStock = stock;
+                const comp = document.getElementById(`compare-${barcode}`);
+                if (comp) {
+                    const diff = item.newVal - stock;
+                    const color = diff > 0 ? "text-success" : (diff < 0 ? "text-danger" : "text-muted");
+                    comp.innerHTML = `<span class="${color}">${diff > 0 ? "+" : ""}${diff}</span> (当前: ${stock})`;
+                }
+            });
+    }
+
+    function renderList() {
+        if (correctionItems.length === 0) { emptyState.style.display = "block"; listContainer.innerHTML = ""; footer.classList.add("d-none"); return; }
+        emptyState.style.display = "none"; footer.classList.remove("d-none");
+        listContainer.innerHTML = correctionItems.map(item => `
+            <div class="correction-item shadow-sm">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="min-width-0">
+                        <div class="fw-bold text-truncate">${item.name}</div>
+                        <div class="text-muted small">${item.barcode}</div>
+                    </div>
+                    <button class="btn-close" onclick="removeItem('${item.barcode}')"></button>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="small text-muted" id="compare-${item.barcode}">正在拉取当前库存...</div>
+                    <div class="qty-input-group">
+                        <button class="qty-btn" onclick="updateVal('${item.barcode}', -1)"><i class="bi bi-dash"></i></button>
+                        <input type="number" class="qty-val" id="val-${item.barcode}" value="${item.newVal}" onchange="updateVal('${item.barcode}', 0, this.value)">
+                        <button class="qty-btn" onclick="updateVal('${item.barcode}', 1)"><i class="bi bi-plus"></i></button>
+                    </div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function updateVal(barcode, delta, directVal = null) {
+        const item = correctionItems.find(i => i.barcode === barcode);
+        if (!item) return;
+        if (directVal !== null) item.newVal = parseInt(directVal) || 0;
+        else item.newVal = Math.max(0, item.newVal + delta);
+        
+        const inputEl = document.getElementById(`val-${barcode}`);
+        if (inputEl) inputEl.value = item.newVal;
+        
+        const comp = document.getElementById(`compare-${barcode}`);
+        if (comp && item.currentStock !== "...") {
+            const diff = item.newVal - item.currentStock;
+            const color = diff > 0 ? "text-success" : (diff < 0 ? "text-danger" : "text-muted");
+            comp.innerHTML = `<span class="${color}">${diff > 0 ? "+" : ""}${diff}</span> (当前: ${item.currentStock})`;
         }
-    </script>
-{% include 'clerk/includes/logout_modal.html' %}
-</body>
-</html>
+    }
+
+    function removeItem(barcode) {
+        correctionItems = correctionItems.filter(i => i.barcode !== barcode);
+        renderList();
+    }
+
+    function showConfirmModal() {
+        if (correctionItems.length === 0) return;
+        const tbody = document.querySelector("#confirm-correction-table tbody");
+        tbody.innerHTML = "";
+        correctionItems.forEach(i => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${i.name}</td><td class="text-end fw-bold">${i.newVal}</td>`;
+            tbody.appendChild(tr);
+        });
+        const remarks = (window.innerWidth < 768) ? document.getElementById("mobile-remarks").value : document.getElementById("correction-remarks").value;
+        document.getElementById("confirm-remarks-view").innerText = remarks || "无备注";
+        new bootstrap.Modal(document.getElementById("confirmModal")).show();
+    }
+
+    function submitCorrection() {
+        const btn = document.getElementById("confirmSubmitBtn");
+        const remarks = (window.innerWidth < 768) ? document.getElementById("mobile-remarks").value : document.getElementById("correction-remarks").value;
+        const formData = new URLSearchParams();
+        formData.append("remarks", remarks);
+        formData.append("items_json", JSON.stringify(correctionItems.map(i => ({ barcode: i.barcode, uid: i.uid, name: i.name, quantity: i.newVal }))));
+        
+        btn.disabled = true;
+        btn.innerHTML = "<span class=\"spinner-border spinner-border-sm\"></span> 提交中...";
+        
+        fetch("{% url 'clerk_submit_correction' %}", { method: "POST", headers: { "X-CSRFToken": "{{ csrf_token }}" }, body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === "success") { alert("已提交申请"); location.reload(); }
+                else { alert(data.error || "提交失败"); btn.disabled = false; btn.innerHTML = "确认提交"; }
+            });
+    }
+</script>
+{% endblock %}
