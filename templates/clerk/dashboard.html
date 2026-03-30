@@ -41,15 +41,6 @@
         .nav-link.active { color: white; background: var(--primary); }
 
         /* Mobile Header */
-        .mobile-header {
-            display: none;
-            background: linear-gradient(135deg, var(--primary) 0%, #6366F1 100%);
-            color: white;
-            padding: 14px 20px;
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-        }
 
         /* Action Cards */
         .action-card {
@@ -94,20 +85,6 @@
         }
 
         /* Mobile Nav */
-        .mobile-nav {
-            display: none;
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-top: 1px solid rgba(0,0,0,0.05);
-            padding: 8px 0;
-            padding-bottom: env(safe-area-inset-bottom, 8px);
-            z-index: 1030;
-            justify-content: space-around;
-        }
         .mobile-nav a {
             display: flex;
             flex-direction: column;
@@ -126,8 +103,6 @@
         }
         @media (max-width: 768px) {
             .sidebar { display: none; }
-            .mobile-header { display: flex; justify-content: space-between; align-items: center; }
-            .mobile-nav { display: flex; }
         }
     </style>
 </head>
@@ -224,10 +199,6 @@
         <a href="javascript:void(0)" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i><span>退出</span></a>
     </div>
 
-    <script>
-            }
-        }
-    </script>
 {% include 'clerk/includes/logout_modal.html' %}
 </body>
 </html>
